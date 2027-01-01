@@ -71,6 +71,10 @@ class SecurePrefs(context: Context) {
         get() = prefs.getString(KEY_LAST_ALERT_SUMMARY, "") ?: ""
         set(value) = prefs.edit().putString(KEY_LAST_ALERT_SUMMARY, value).apply()
 
+    var tariffPerUnit: Float
+        get() = prefs.getFloat(KEY_TARIFF_PER_UNIT, DEFAULT_TARIFF_PER_UNIT)
+        set(value) = prefs.edit().putFloat(KEY_TARIFF_PER_UNIT, value.coerceAtLeast(0.5f)).apply()
+
     fun hasCredentials(): Boolean = accountNumber.isNotBlank() && password.isNotBlank()
 
     companion object {
@@ -86,8 +90,10 @@ class SecurePrefs(context: Context) {
         private const val KEY_ALERT_ON_CHANGE = "alert_on_reading_change"
         private const val KEY_LAST_GRAPH_PATH = "last_graph_path"
         private const val KEY_LAST_ALERT_SUMMARY = "last_alert_summary"
+        private const val KEY_TARIFF_PER_UNIT = "tariff_per_unit"
 
         const val DEFAULT_LOGIN_URL = "https://cportal.jbvnl.co.in/cportal/#/user/login"
         const val DEFAULT_HIGH_USAGE_THRESHOLD = 5.0f
+        const val DEFAULT_TARIFF_PER_UNIT = 6.25f
     }
 }

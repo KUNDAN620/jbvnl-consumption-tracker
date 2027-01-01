@@ -17,11 +17,11 @@ import com.example.jbvnltracker.JbvnlApp
 import com.example.jbvnltracker.databinding.ActivityMainBinding
 import com.example.jbvnltracker.util.CsvExporter
 import com.example.jbvnltracker.util.GraphSnapshotManager
-import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -31,6 +31,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var adapter: ConsumptionAdapter
     private val app by lazy { application as JbvnlApp }
+    private var currentGraphPath: String? = null
 
     private val requestNotificationPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -54,8 +55,20 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        binding.btnNotifications.setOnClickListener {
+            startActivity(Intent(this, NotificationsActivity::class.java))
+        }
+
         binding.btnSettings.setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
+        }
+
+        binding.cardGraphSnapshot.setOnClickListener {
+            val intent = Intent(this, GraphViewerActivity::class.java)
+            if (!currentGraphPath.isNullOrBlank()) {
+                intent.putExtra(GraphViewerActivity.EXTRA_GRAPH_PATH, currentGraphPath)
+            }
+            startActivity(intent)
         }
 
         binding.btnExportCsv.setOnClickListener {
@@ -72,6 +85,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         observeRecords()
+        observeUnreadNotifications()
         maybeAskNotificationPermission()
     }
 
@@ -89,6 +103,8 @@ class MainActivity : AppCompatActivity() {
             "Account: Not configured"
         }
 
+        binding.tvAutoBadge.text = if (prefs.dailySyncEnabled) "AUTO DAILY" else "MANUAL"
+
         val lastTime = if (prefs.lastSyncTimeMillis > 0L) {
             SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US).format(Date(prefs.lastSyncTimeMillis))
         } else {
@@ -99,7 +115,7 @@ class MainActivity : AppCompatActivity() {
         val alertText = prefs.lastAlertSummary.ifBlank { "No alerts" }
         val changeFlag = if (prefs.alertOnReadingChange) "on" else "off"
         binding.tvAlertSummary.text =
-            "Alerts: $alertText • Limit: ${String.format(Locale.US, "%.1f", prefs.highUsageThreshold)}u/day • Change alert: $changeFlag"
+            "Alerts: $alertText • Limit: ${String.format(Locale.US, "%.1f", prefs.highUsageThreshold)}u/day • Change: $changeFlag"
 
         // Display latest saved 30-day graph PNG snapshot
         val graphFile = prefs.lastGraphPath
@@ -109,15 +125,17 @@ class MainActivity : AppCompatActivity() {
             ?: GraphSnapshotManager.getLatestSnapshot(this)
 
         if (graphFile != null && graphFile.exists()) {
+            currentGraphPath = graphFile.absolutePath
             val bitmap = BitmapFactory.decodeFile(graphFile.absolutePath)
             if (bitmap != null) {
                 binding.cardGraphSnapshot.visibility = View.VISIBLE
                 binding.ivGraphSnapshot.setImageBitmap(bitmap)
                 val graphDate = SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US)
                     .format(Date(graphFile.lastModified()))
-                binding.tvGraphTitle.text = "Latest 30-Day Graph Snapshot ($graphDate)"
+                binding.tvGraphTitle.text = "Latest 30-Day Graph ($graphDate)"
             }
         } else {
+            currentGraphPath = null
             binding.cardGraphSnapshot.visibility = View.GONE
         }
     }
@@ -126,8 +144,38 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             app.database.consumptionDao().observeAll().collectLatest { list ->
                 adapter.submitList(list)
-                binding.tvRecordCount.text = "Saved readings: ${list.size}"
+                binding.tvRecordCount.text = "${list.size} days"
                 binding.tvEmptyState.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
+
+                if (list.isNotEmpty()) {
+                    val total = list.sumOf { it.unitsKwh }
+                    val avg = total / list.size
+                    val peak = list.maxByOrNull { it.unitsKwh }
+                    val tariff = app.prefs.tariffPerUnit.toDouble()
+                    val estBill = total * tariff
+
+                    binding.tvStatTotal.text = String.format(Locale.US, "%.1f kWh", total)
+                    binding.tvStatAvg.text = String.format(Locale.US, "%.2f kWh", avg)
+                    binding.tvStatPeak.text = if (peak != null) {
+                        String.format(Locale.US, "%.1f kWh (%s)", peak.unitsKwh, peak.readingDate)
+                    } else {
+                        "—"
+                    }
+                    binding.tvStatBill.text = String.format(Locale.US, "₹%.0f", estBill)
+                } else {
+                    binding.tvStatTotal.text = "0.0 kWh"
+                    binding.tvStatAvg.text = "0.0 kWh"
+                    binding.tvStatPeak.text = "—"
+                    binding.tvStatBill.text = "₹0"
+                }
+            }
+        }
+    }
+
+    private fun observeUnreadNotifications() {
+        lifecycleScope.launch {
+            app.database.notificationDao().observeUnreadCount().collectLatest { unread ->
+                binding.btnNotifications.text = if (unread > 0) "Alerts ($unread)" else "Alerts"
             }
         }
     }

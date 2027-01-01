@@ -3,4 +3,7 @@
     <cache-path
         name="exports"
         path="exports/" />
+    <files-path
+        name="snapshots"
+        path="graph_snapshots/" />
 </paths>

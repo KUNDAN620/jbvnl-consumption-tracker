@@ -28,6 +28,7 @@ class SettingsActivity : AppCompatActivity() {
         binding.etSyncHour.setText(prefs.syncHourOfDay.toString())
         binding.switchAlertOnChange.isChecked = prefs.alertOnReadingChange
         binding.etHighUsageLimit.setText(prefs.highUsageThreshold.toString())
+        binding.etTariffRate.setText(prefs.tariffPerUnit.toString())
 
         binding.btnSaveSettings.setOnClickListener {
             val account = binding.etAccountNumber.text?.toString()?.trim().orEmpty()
@@ -39,6 +40,8 @@ class SettingsActivity : AppCompatActivity() {
             val alertOnChange = binding.switchAlertOnChange.isChecked
             val limit = binding.etHighUsageLimit.text?.toString()?.toFloatOrNull()?.coerceAtLeast(0.1f)
                 ?: SecurePrefs.DEFAULT_HIGH_USAGE_THRESHOLD
+            val tariff = binding.etTariffRate.text?.toString()?.toFloatOrNull()?.coerceAtLeast(0.5f)
+                ?: SecurePrefs.DEFAULT_TARIFF_PER_UNIT
 
             if (account.isBlank() || password.isBlank()) {
                 Toast.makeText(this, "Account number and password are required", Toast.LENGTH_SHORT).show()
@@ -52,6 +55,7 @@ class SettingsActivity : AppCompatActivity() {
             prefs.syncHourOfDay = hour
             prefs.alertOnReadingChange = alertOnChange
             prefs.highUsageThreshold = limit
+            prefs.tariffPerUnit = tariff
 
             if (enabled) {
                 DailySyncScheduler.schedule(this, hour)

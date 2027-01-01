@@ -1,7 +1,9 @@
 package com.example.jbvnltracker.util
 
 import android.content.Context
+import android.content.Intent
 import android.util.Base64
+import androidx.core.content.FileProvider
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -32,9 +34,29 @@ object GraphSnapshotManager {
     }
 
     fun getLatestSnapshot(context: Context): File? {
+        return getAllSnapshots(context).firstOrNull()
+    }
+
+    fun getAllSnapshots(context: Context): List<File> {
         val dir = File(context.filesDir, DIR_NAME)
-        if (!dir.exists()) return null
+        if (!dir.exists()) return emptyList()
         return dir.listFiles { f -> f.extension.equals("png", ignoreCase = true) }
-            ?.maxByOrNull { it.lastModified() }
+            ?.sortedByDescending { it.lastModified() }
+            ?: emptyList()
+    }
+
+    fun shareSnapshot(context: Context, file: File) {
+        if (!file.exists()) return
+        val uri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            file
+        )
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "image/png"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(intent, "Share Graph Snapshot"))
     }
 }

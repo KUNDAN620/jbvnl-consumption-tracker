@@ -8,19 +8,23 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.example.jbvnltracker.data.AlertAnalyzer
+import com.example.jbvnltracker.data.AppDatabase
 import com.example.jbvnltracker.data.ConsumptionRecord
+import com.example.jbvnltracker.data.NotificationLog
 import com.example.jbvnltracker.ui.AutomationBrowserActivity
-import com.example.jbvnltracker.ui.MainActivity
+import com.example.jbvnltracker.ui.NotificationsActivity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicInteger
 
 object NotificationHelper {
 
     private const val CHANNEL_SYNC = "jbvnl_daily_sync"
     private const val CHANNEL_ALERTS = "jbvnl_consumption_alerts"
-
-    private const val ID_SYNC = 2001
-    private const val ID_ALTERED = 2002
-    private const val ID_HIGH_USAGE = 2003
+    private const val GROUP_KEY = "com.example.jbvnltracker.NOTIFICATIONS"
+    private val nextId = AtomicInteger((System.currentTimeMillis() and 0xFFFFFFL).toInt())
 
     fun showSyncNotification(
         context: Context,
@@ -28,16 +32,20 @@ object NotificationHelper {
         body: String,
         openBrowser: Boolean = false
     ) {
+        val type = if (openBrowser) "WARNING" else "SYNC"
+        saveLog(context, type, title, body)
         ensureChannels(context)
+
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val intent = if (openBrowser) {
             Intent(context, AutomationBrowserActivity::class.java)
         } else {
-            Intent(context, MainActivity::class.java)
+            Intent(context, NotificationsActivity::class.java)
         }
+        val notifId = nextId.incrementAndGet()
         val pi = PendingIntent.getActivity(
             context,
-            ID_SYNC,
+            notifId,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -46,10 +54,11 @@ object NotificationHelper {
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setGroup(GROUP_KEY)
             .setAutoCancel(true)
             .setContentIntent(pi)
             .build()
-        manager.notify(ID_SYNC, notification)
+        manager.notify(notifId, notification)
     }
 
     fun showAlteredReadingsAlert(
@@ -57,30 +66,35 @@ object NotificationHelper {
         altered: List<AlertAnalyzer.AlteredReading>
     ) {
         if (altered.isEmpty()) return
-        ensureChannels(context)
-        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val summaryLines = altered.take(5).joinToString("\n") { a ->
+        val title = "Old Reading Altered! (${altered.size} date${if (altered.size > 1) "s" else ""})"
+        val summaryLines = altered.take(6).joinToString("\n") { a ->
             "${a.readingDate}: ${fmt(a.oldUnits)} → ${fmt(a.newUnits)} kWh"
         }
-        val extra = if (altered.size > 5) "\n+${altered.size - 5} more date(s)" else ""
+        val extra = if (altered.size > 6) "\n+${altered.size - 6} more date(s)" else ""
         val body = summaryLines + extra
 
+        saveLog(context, "ALTERED", title, body)
+        ensureChannels(context)
+
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val notifId = nextId.incrementAndGet()
         val pi = PendingIntent.getActivity(
             context,
-            ID_ALTERED,
-            Intent(context, MainActivity::class.java),
+            notifId,
+            Intent(context, NotificationsActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_ALERTS)
             .setSmallIcon(android.R.drawable.stat_notify_error)
-            .setContentTitle("Old Reading Altered! (${altered.size} date${if (altered.size > 1) "s" else ""})")
+            .setContentTitle(title)
             .setContentText(altered.first().let { "${it.readingDate}: ${fmt(it.oldUnits)} → ${fmt(it.newUnits)} kWh" })
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setGroup(GROUP_KEY)
             .setAutoCancel(true)
             .setContentIntent(pi)
             .build()
-        manager.notify(ID_ALTERED, notification)
+        manager.notify(notifId, notification)
     }
 
     fun showHighUsageAlert(
@@ -89,28 +103,52 @@ object NotificationHelper {
         threshold: Double
     ) {
         if (highUsage.isEmpty()) return
-        ensureChannels(context)
-        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val body = highUsage.take(5).joinToString("\n") { r ->
+        val title = "High Usage Alert (> ${fmt(threshold)} units)"
+        val body = highUsage.take(6).joinToString("\n") { r ->
             "${r.readingDate}: ${fmt(r.unitsKwh)} kWh (limit: ${fmt(threshold)})"
         }
 
+        saveLog(context, "HIGH_USAGE", title, body)
+        ensureChannels(context)
+
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val notifId = nextId.incrementAndGet()
         val pi = PendingIntent.getActivity(
             context,
-            ID_HIGH_USAGE,
-            Intent(context, MainActivity::class.java),
+            notifId,
+            Intent(context, NotificationsActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_ALERTS)
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
-            .setContentTitle("High Electricity Usage (> ${fmt(threshold)} units)")
+            .setContentTitle(title)
             .setContentText(highUsage.first().let { "${it.readingDate}: ${fmt(it.unitsKwh)} units used" })
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setGroup(GROUP_KEY)
             .setAutoCancel(true)
             .setContentIntent(pi)
             .build()
-        manager.notify(ID_HIGH_USAGE, notification)
+        manager.notify(notifId, notification)
+    }
+
+    private fun saveLog(context: Context, type: String, title: String, message: String) {
+        val appContext = context.applicationContext
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                AppDatabase.getInstance(appContext).notificationDao().insert(
+                    NotificationLog(
+                        type = type,
+                        title = title,
+                        message = message,
+                        createdAtMillis = System.currentTimeMillis(),
+                        isRead = false
+                    )
+                )
+            } catch (_: Exception) {
+                // Keep notification delivery resilient even if DB write fails
+            }
+        }
     }
 
     private fun ensureChannels(context: Context) {
