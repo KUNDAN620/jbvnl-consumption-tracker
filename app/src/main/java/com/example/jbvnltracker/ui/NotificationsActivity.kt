@@ -32,8 +32,13 @@ class NotificationsActivity : AppCompatActivity() {
         binding.btnClearAll.setOnClickListener {
             lifecycleScope.launch {
                 withContext(Dispatchers.IO) {
-                    app.database.notificationDao().clearAll()
+                    app.database.notificationDao().clearAllDeletable()
                 }
+                android.widget.Toast.makeText(
+                    this@NotificationsActivity,
+                    "Cleared normal alerts (ALTERED logs are permanently locked)",
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
             }
         }
 

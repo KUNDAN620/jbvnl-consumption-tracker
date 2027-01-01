@@ -20,6 +20,6 @@ interface NotificationDao {
     @Query("UPDATE notification_logs SET isRead = 1 WHERE isRead = 0")
     suspend fun markAllRead()
 
-    @Query("DELETE FROM notification_logs")
-    suspend fun clearAll()
+    @Query("DELETE FROM notification_logs WHERE type != 'ALTERED'")
+    suspend fun clearAllDeletable()
 }

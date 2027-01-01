@@ -241,11 +241,39 @@ class DailySyncWorker(
                             try {
                                 val obj = JSONObject(jsonPayload)
                                 val prefs = (applicationContext as JbvnlApp).prefs
-                                obj.optString("billMonth", "").trim().takeIf { it.isNotBlank() }?.let { prefs.lastBillMonth = it }
-                                obj.optString("presentKwh", "").trim().takeIf { it.isNotBlank() }?.let { prefs.lastPresentKwh = it }
-                                obj.optString("previousKwh", "").trim().takeIf { it.isNotBlank() }?.let { prefs.lastPreviousKwh = it }
-                                obj.optString("billUnits", "").trim().takeIf { it.isNotBlank() }?.let { prefs.lastBillUnits = it }
-                                obj.optString("closingBalance", "").trim().takeIf { it.isNotBlank() }?.let { prefs.lastClosingBalance = it }
+                                val newMonth = obj.optString("billMonth", "").trim()
+                                val newPresent = obj.optString("presentKwh", "").trim()
+                                val newPrev = obj.optString("previousKwh", "").trim()
+                                val newUnits = obj.optString("billUnits", "").trim()
+                                val newClosing = obj.optString("closingBalance", "").trim()
+
+                                // Detect sudden alteration in same bill month's KWH / Units data
+                                val oldMonth = prefs.lastBillMonth
+                                if (oldMonth.isNotBlank() && (newMonth.isBlank() || oldMonth.equals(newMonth, ignoreCase = true))) {
+                                    val changes = mutableListOf<String>()
+                                    if (prefs.lastBillUnits.isNotBlank() && newUnits.isNotBlank() && prefs.lastBillUnits != newUnits) {
+                                        changes.add("Units: ${prefs.lastBillUnits} → $newUnits")
+                                    }
+                                    if (prefs.lastPresentKwh.isNotBlank() && newPresent.isNotBlank() && prefs.lastPresentKwh != newPresent) {
+                                        changes.add("Present KWH: ${prefs.lastPresentKwh} → $newPresent")
+                                    }
+                                    if (prefs.lastPreviousKwh.isNotBlank() && newPrev.isNotBlank() && prefs.lastPreviousKwh != newPrev) {
+                                        changes.add("Previous KWH: ${prefs.lastPreviousKwh} → $newPrev")
+                                    }
+                                    if (changes.isNotEmpty()) {
+                                        NotificationHelper.showCustomAlteredAlert(
+                                            applicationContext,
+                                            "Bill Data Altered! ($oldMonth)",
+                                            changes.joinToString("\n")
+                                        )
+                                    }
+                                }
+
+                                newMonth.takeIf { it.isNotBlank() }?.let { prefs.lastBillMonth = it }
+                                newPresent.takeIf { it.isNotBlank() }?.let { prefs.lastPresentKwh = it }
+                                newPrev.takeIf { it.isNotBlank() }?.let { prefs.lastPreviousKwh = it }
+                                newUnits.takeIf { it.isNotBlank() }?.let { prefs.lastBillUnits = it }
+                                newClosing.takeIf { it.isNotBlank() }?.let { prefs.lastClosingBalance = it }
                             } catch (_: Exception) {}
                         }
 

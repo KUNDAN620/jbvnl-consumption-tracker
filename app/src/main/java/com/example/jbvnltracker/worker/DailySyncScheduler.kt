@@ -13,25 +13,25 @@ object DailySyncScheduler {
     private const val UNIQUE_WORK_NAME = "jbvnl_daily_consumption_sync"
 
     /**
-     * Schedules a reliable background daily sync that runs automatically once a day
-     * whenever the device has internet — even if the user never opens the app.
+     * Runs automatically in the background (day or night, without opening the app)
+     * whenever internet is connected — twice daily (every 12h with 4h flex window)
+     * so a day's reading is never missed even if the phone was offline earlier.
      */
     fun schedule(context: Context, @Suppress("UNUSED_PARAMETER") hourOfDay: Int = 9) {
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
 
-        // 24h repeat interval with 6h flex window lets Android run cleanly without fighting Doze
         val request = PeriodicWorkRequestBuilder<DailySyncWorker>(
-            24, TimeUnit.HOURS,
-            6, TimeUnit.HOURS
+            12, TimeUnit.HOURS,
+            4, TimeUnit.HOURS
         )
             .setConstraints(constraints)
             .build()
 
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(
             UNIQUE_WORK_NAME,
-            ExistingPeriodicWorkPolicy.KEEP,
+            ExistingPeriodicWorkPolicy.UPDATE,
             request
         )
     }

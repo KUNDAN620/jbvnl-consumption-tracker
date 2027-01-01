@@ -97,6 +97,35 @@ object NotificationHelper {
         manager.notify(notifId, notification)
     }
 
+    fun showCustomAlteredAlert(
+        context: Context,
+        title: String,
+        body: String
+    ) {
+        saveLog(context, "ALTERED", title, body)
+        ensureChannels(context)
+
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val notifId = nextId.incrementAndGet()
+        val pi = PendingIntent.getActivity(
+            context,
+            notifId,
+            Intent(context, NotificationsActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL_ALERTS)
+            .setSmallIcon(android.R.drawable.stat_notify_error)
+            .setContentTitle(title)
+            .setContentText(body.lineSequence().firstOrNull().orEmpty())
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setGroup(GROUP_KEY)
+            .setAutoCancel(true)
+            .setContentIntent(pi)
+            .build()
+        manager.notify(notifId, notification)
+    }
+
     fun showHighUsageAlert(
         context: Context,
         highUsage: List<ConsumptionRecord>,

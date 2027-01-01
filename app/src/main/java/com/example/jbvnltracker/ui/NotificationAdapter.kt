@@ -39,10 +39,10 @@ class NotificationAdapter :
             binding.tvNotifTime.text = dateFmt.format(Date(item.createdAtMillis))
 
             val (label, colorHex) = when (item.type) {
-                "ALTERED" -> "ALTERED" to "#D93025"
-                "HIGH_USAGE" -> "HIGH USAGE" to "#F57C00"
-                "WARNING" -> "ACTION" to "#7B1FA2"
-                else -> "DAILY SYNC" to "#00897B"
+                "ALTERED" -> "ALTERED • LOCKED" to "#F85149"
+                "HIGH_USAGE" -> "HIGH USAGE" to "#F59E0B"
+                "WARNING" -> "ACTION" to "#A855F7"
+                else -> "DAILY SYNC" to "#2F81F7"
             }
             val color = Color.parseColor(colorHex)
             binding.tvBadge.text = label

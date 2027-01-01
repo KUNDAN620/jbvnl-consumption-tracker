@@ -186,11 +186,38 @@ class AutomationBrowserActivity : AppCompatActivity() {
                 override fun onMonthlyBillCaptured(jsonPayload: String) {
                     try {
                         val obj = JSONObject(jsonPayload)
-                        obj.optString("billMonth", "").trim().takeIf { it.isNotBlank() }?.let { app.prefs.lastBillMonth = it }
-                        obj.optString("presentKwh", "").trim().takeIf { it.isNotBlank() }?.let { app.prefs.lastPresentKwh = it }
-                        obj.optString("previousKwh", "").trim().takeIf { it.isNotBlank() }?.let { app.prefs.lastPreviousKwh = it }
-                        obj.optString("billUnits", "").trim().takeIf { it.isNotBlank() }?.let { app.prefs.lastBillUnits = it }
-                        obj.optString("closingBalance", "").trim().takeIf { it.isNotBlank() }?.let { app.prefs.lastClosingBalance = it }
+                        val newMonth = obj.optString("billMonth", "").trim()
+                        val newPresent = obj.optString("presentKwh", "").trim()
+                        val newPrev = obj.optString("previousKwh", "").trim()
+                        val newUnits = obj.optString("billUnits", "").trim()
+                        val newClosing = obj.optString("closingBalance", "").trim()
+
+                        val oldMonth = app.prefs.lastBillMonth
+                        if (oldMonth.isNotBlank() && (newMonth.isBlank() || oldMonth.equals(newMonth, ignoreCase = true))) {
+                            val changes = mutableListOf<String>()
+                            if (app.prefs.lastBillUnits.isNotBlank() && newUnits.isNotBlank() && app.prefs.lastBillUnits != newUnits) {
+                                changes.add("Units: ${app.prefs.lastBillUnits} → $newUnits")
+                            }
+                            if (app.prefs.lastPresentKwh.isNotBlank() && newPresent.isNotBlank() && app.prefs.lastPresentKwh != newPresent) {
+                                changes.add("Present KWH: ${app.prefs.lastPresentKwh} → $newPresent")
+                            }
+                            if (app.prefs.lastPreviousKwh.isNotBlank() && newPrev.isNotBlank() && app.prefs.lastPreviousKwh != newPrev) {
+                                changes.add("Previous KWH: ${app.prefs.lastPreviousKwh} → $newPrev")
+                            }
+                            if (changes.isNotEmpty()) {
+                                NotificationHelper.showCustomAlteredAlert(
+                                    this@AutomationBrowserActivity,
+                                    "Bill Data Altered! ($oldMonth)",
+                                    changes.joinToString("\n")
+                                )
+                            }
+                        }
+
+                        newMonth.takeIf { it.isNotBlank() }?.let { app.prefs.lastBillMonth = it }
+                        newPresent.takeIf { it.isNotBlank() }?.let { app.prefs.lastPresentKwh = it }
+                        newPrev.takeIf { it.isNotBlank() }?.let { app.prefs.lastPreviousKwh = it }
+                        newUnits.takeIf { it.isNotBlank() }?.let { app.prefs.lastBillUnits = it }
+                        newClosing.takeIf { it.isNotBlank() }?.let { app.prefs.lastClosingBalance = it }
                         runOnUiThread {
                             binding.tvLogStatus.text = "Saved Last Monthly Bill History!"
                         }
