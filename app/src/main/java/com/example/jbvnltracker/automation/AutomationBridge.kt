@@ -15,6 +15,7 @@ class AutomationBridge(
         fun onGraphImageCaptured(base64DataUrl: String)
         fun onProfileCaptured(jsonPayload: String)
         fun onEstimateCaptured(jsonPayload: String)
+        fun onMonthlyBillCaptured(jsonPayload: String)
         fun onCaptchaDetected()
         fun onLoginSuccess()
     }
@@ -42,6 +43,11 @@ class AutomationBridge(
     @JavascriptInterface
     fun onEstimateCaptured(jsonPayload: String) {
         listener.onEstimateCaptured(jsonPayload)
+    }
+
+    @JavascriptInterface
+    fun onMonthlyBillCaptured(jsonPayload: String) {
+        listener.onMonthlyBillCaptured(jsonPayload)
     }
 
     @JavascriptInterface

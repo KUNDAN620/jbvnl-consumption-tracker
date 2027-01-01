@@ -181,6 +181,20 @@ class AutomationBrowserActivity : AppCompatActivity() {
                     } catch (_: Exception) {}
                 }
 
+                override fun onMonthlyBillCaptured(jsonPayload: String) {
+                    try {
+                        val obj = JSONObject(jsonPayload)
+                        obj.optString("billMonth", "").trim().takeIf { it.isNotBlank() }?.let { app.prefs.lastBillMonth = it }
+                        obj.optString("presentKwh", "").trim().takeIf { it.isNotBlank() }?.let { app.prefs.lastPresentKwh = it }
+                        obj.optString("previousKwh", "").trim().takeIf { it.isNotBlank() }?.let { app.prefs.lastPreviousKwh = it }
+                        obj.optString("billUnits", "").trim().takeIf { it.isNotBlank() }?.let { app.prefs.lastBillUnits = it }
+                        obj.optString("closingBalance", "").trim().takeIf { it.isNotBlank() }?.let { app.prefs.lastClosingBalance = it }
+                        runOnUiThread {
+                            binding.tvLogStatus.text = "Saved Last Monthly Bill History!"
+                        }
+                    } catch (_: Exception) {}
+                }
+
                 override fun onCaptchaDetected() {
                     runOnUiThread {
                         binding.tvLogStatus.text =
@@ -236,6 +250,13 @@ class AutomationBrowserActivity : AppCompatActivity() {
                     handler.postDelayed({
                         binding.webView.evaluateJavascript("window.jbvnlExtractEstimatedData();", null)
                     }, 34500)
+                    // 8. Capture Last Monthly Bill History (#/spmMonthlyBillhistory)
+                    handler.postDelayed({
+                        binding.webView.evaluateJavascript("window.jbvnlNavigateToMonthlyBillHistory();", null)
+                    }, 37500)
+                    handler.postDelayed({
+                        binding.webView.evaluateJavascript("window.jbvnlExtractLastMonthlyBill();", null)
+                    }, 41500)
                 }
             }
 

@@ -53,6 +53,12 @@
     }
   }
 
+  function sendMonthlyBill(obj) {
+    if (bridge && typeof bridge.onMonthlyBillCaptured === "function") {
+      bridge.onMonthlyBillCaptured(JSON.stringify(obj));
+    }
+  }
+
   // --- 1. Network Interceptor (captures JSON consumption API responses) ---
   const CONSUMPTION_URL_HINTS = [
     "consumptionpatterndata",
@@ -638,6 +644,79 @@
     }
     log("Estimated Consumption table not ready yet.");
     return false;
+  };
+
+  window.jbvnlNavigateToMonthlyBillHistory = function () {
+    if (isOnLoginPage()) return false;
+    const hash = (window.location.hash || "").toLowerCase();
+    if (hash.includes("spmmonthlybillhistory")) {
+      log("Already on Monthly Bill History (#/spmMonthlyBillhistory).");
+      return true;
+    }
+    const link = document.querySelector('a[href="#/spmMonthlyBillhistory"], a[href*="spmMonthlyBillhistory"]');
+    if (link && link.offsetParent !== null) {
+      log("Opening Monthly Bill History (#/spmMonthlyBillhistory)...");
+      link.click();
+      return true;
+    }
+    try {
+      log("Navigating directly to #/spmMonthlyBillhistory...");
+      window.location.hash = "#/spmMonthlyBillhistory";
+      return true;
+    } catch (_) {}
+    return false;
+  };
+
+  window.jbvnlExtractLastMonthlyBill = function () {
+    // Switch to table_chart view if present so Angular renders all bill cells
+    clickRadioByText((t) => t.includes("table_chart") || t.includes("table"));
+
+    const readRows = () => {
+      const results = [];
+      const rows = document.querySelectorAll("table.mat-table tbody tr, table.cdk-table tbody tr");
+      rows.forEach((tr) => {
+        const monthEl = tr.querySelector("td.mat-column-blissueDt, td.cdk-column-blissueDt");
+        const presEl = tr.querySelector("td.mat-column-prstKwhRdg, td.cdk-column-prstKwhRdg");
+        const prevEl = tr.querySelector("td.mat-column-prevKwhRdg, td.cdk-column-prevKwhRdg");
+        const unitsEl = tr.querySelector("td.mat-column-billUnits, td.cdk-column-billUnits");
+        const balEl = tr.querySelector("td.mat-column-closingBalanceTemp, td.cdk-column-closingBalanceTemp");
+
+        const billMonth = monthEl ? (monthEl.innerText || "").trim() : "";
+        const presentKwh = presEl ? (presEl.innerText || "").trim() : "";
+        const previousKwh = prevEl ? (prevEl.innerText || "").trim() : "";
+        const billUnits = unitsEl ? (unitsEl.innerText || "").trim() : "";
+        const closingBalance = balEl ? (balEl.innerText || "").trim() : "";
+
+        if (billMonth || presentKwh || previousKwh || billUnits || closingBalance) {
+          results.push({
+            billMonth: billMonth,
+            presentKwh: presentKwh,
+            previousKwh: previousKwh,
+            billUnits: billUnits,
+            closingBalance: closingBalance
+          });
+        }
+      });
+      return results;
+    };
+
+    // Wait briefly for table_chart rendering, then read first (latest) row
+    setTimeout(() => {
+      try {
+        const rows = readRows();
+        if (rows.length > 0) {
+          // Portal displays latest bill first; send row 0
+          sendMonthlyBill(rows[0]);
+          log("Captured Monthly Bill History (" + rows[0].billMonth + ")!");
+        } else {
+          log("Monthly Bill History table rows not ready yet.");
+        }
+      } catch (e) {
+        log("Monthly bill extract error: " + (e && e.message ? e.message : e));
+      }
+    }, 600);
+
+    return true;
   };
 
   log("Automation script ready.");

@@ -48,7 +48,7 @@ class DailySyncWorker(
             return Result.success()
         }
 
-        val syncOutcome = withTimeoutOrNull(60_000L) {
+        val syncOutcome = withTimeoutOrNull(70_000L) {
             runHeadlessWebViewSync(
                 account = prefs.accountNumber,
                 password = prefs.password,
@@ -235,6 +235,18 @@ class DailySyncWorker(
                             } catch (_: Exception) {}
                         }
 
+                        override fun onMonthlyBillCaptured(jsonPayload: String) {
+                            try {
+                                val obj = JSONObject(jsonPayload)
+                                val prefs = (applicationContext as JbvnlApp).prefs
+                                obj.optString("billMonth", "").trim().takeIf { it.isNotBlank() }?.let { prefs.lastBillMonth = it }
+                                obj.optString("presentKwh", "").trim().takeIf { it.isNotBlank() }?.let { prefs.lastPresentKwh = it }
+                                obj.optString("previousKwh", "").trim().takeIf { it.isNotBlank() }?.let { prefs.lastPreviousKwh = it }
+                                obj.optString("billUnits", "").trim().takeIf { it.isNotBlank() }?.let { prefs.lastBillUnits = it }
+                                obj.optString("closingBalance", "").trim().takeIf { it.isNotBlank() }?.let { prefs.lastClosingBalance = it }
+                            } catch (_: Exception) {}
+                        }
+
                         override fun onCaptchaDetected() {
                             finish(SyncOutcome.CaptchaRequired)
                         }
@@ -306,14 +318,23 @@ class DailySyncWorker(
                                 view.evaluateJavascript("window.jbvnlExtractEstimatedData();", null)
                             }, 40000)
 
-                            // 9. Complete with all captured data
+                            // 9. Navigate to Monthly-Billhistory (#/spmMonthlyBillhistory)
+                            mainHandler.postDelayed({
+                                view.evaluateJavascript("window.jbvnlNavigateToMonthlyBillHistory();", null)
+                            }, 43000)
+
+                            mainHandler.postDelayed({
+                                view.evaluateJavascript("window.jbvnlExtractLastMonthlyBill();", null)
+                            }, 47000)
+
+                            // 10. Complete with all captured data
                             mainHandler.postDelayed({
                                 if (bestRecords.isNotEmpty()) {
                                     finish(SyncOutcome.Success(bestRecords, graphSavedPath))
                                 } else {
                                     finish(SyncOutcome.Timeout)
                                 }
-                            }, 43000)
+                            }, 51000)
                         }
                     }
 

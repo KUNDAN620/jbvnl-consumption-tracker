@@ -136,6 +136,29 @@ class MainActivity : AppCompatActivity() {
         binding.tvStatAvg.text = prefs.dailyAverageConsumption.ifBlank { "—" }
         binding.tvStatExpectedMonthly.text = prefs.expectedMonthlyConsumption.ifBlank { "—" }
 
+        // Last Monthly Bill Summary (#/spmMonthlyBillhistory)
+        binding.tvLastBillMonth.text = if (prefs.lastBillMonth.isNotBlank()) "Bill: ${prefs.lastBillMonth}" else "Month: —"
+        binding.tvBillPresentKwh.text = prefs.lastPresentKwh.ifBlank { "—" }
+        binding.tvBillPrevKwh.text = prefs.lastPreviousKwh.ifBlank { "—" }
+        binding.tvBillUnits.text = prefs.lastBillUnits.ifBlank { "—" }
+
+        if (prefs.lastClosingBalance.isNotBlank()) {
+            val cbRaw = prefs.lastClosingBalance
+            val cbNum = parseNumeric(cbRaw)
+            binding.tvBillClosingBalance.text = "Closing Balance: ₹$cbRaw"
+            if (cbNum != null && cbNum < 0.0) {
+                binding.tvBillClosingBalance.setTextColor(Color.parseColor("#D93025"))
+                binding.tvBillClosingBalance.setBackgroundColor(Color.parseColor("#FDECEC"))
+            } else {
+                binding.tvBillClosingBalance.setTextColor(Color.parseColor("#0F8A43"))
+                binding.tvBillClosingBalance.setBackgroundColor(Color.parseColor("#E8F7EE"))
+            }
+        } else {
+            binding.tvBillClosingBalance.text = "Closing Balance: —"
+            binding.tvBillClosingBalance.setTextColor(Color.parseColor("#5C677D"))
+            binding.tvBillClosingBalance.setBackgroundColor(Color.parseColor("#EEF1F6"))
+        }
+
         binding.tvAutoBadge.text = if (prefs.dailySyncEnabled) "AUTO DAILY" else "MANUAL"
 
         val lastTime = if (prefs.lastSyncTimeMillis > 0L) {

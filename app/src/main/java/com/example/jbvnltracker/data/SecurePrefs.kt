@@ -97,6 +97,27 @@ class SecurePrefs(context: Context) {
         get() = prefs.getLong(KEY_LAST_READING_TIME, 0L)
         set(value) = prefs.edit().putLong(KEY_LAST_READING_TIME, value).apply()
 
+    // Fields from Monthly-Billhistory (#/spmMonthlyBillhistory)
+    var lastBillMonth: String
+        get() = prefs.getString(KEY_LAST_BILL_MONTH, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_LAST_BILL_MONTH, value.trim()).apply()
+
+    var lastPresentKwh: String
+        get() = prefs.getString(KEY_LAST_PRESENT_KWH, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_LAST_PRESENT_KWH, value.trim()).apply()
+
+    var lastPreviousKwh: String
+        get() = prefs.getString(KEY_LAST_PREVIOUS_KWH, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_LAST_PREVIOUS_KWH, value.trim()).apply()
+
+    var lastBillUnits: String
+        get() = prefs.getString(KEY_LAST_BILL_UNITS, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_LAST_BILL_UNITS, value.trim()).apply()
+
+    var lastClosingBalance: String
+        get() = prefs.getString(KEY_LAST_CLOSING_BALANCE, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_LAST_CLOSING_BALANCE, value.trim()).apply()
+
     fun hasCredentials(): Boolean = accountNumber.isNotBlank() && password.isNotBlank()
 
     companion object {
@@ -118,6 +139,11 @@ class SecurePrefs(context: Context) {
         private const val KEY_DAILY_AVG_CON = "daily_avg_consumption"
         private const val KEY_EXPECTED_MONTHLY_CON = "expected_monthly_consumption"
         private const val KEY_LAST_READING_TIME = "last_reading_timestamp"
+        private const val KEY_LAST_BILL_MONTH = "last_bill_month"
+        private const val KEY_LAST_PRESENT_KWH = "last_present_kwh"
+        private const val KEY_LAST_PREVIOUS_KWH = "last_previous_kwh"
+        private const val KEY_LAST_BILL_UNITS = "last_bill_units"
+        private const val KEY_LAST_CLOSING_BALANCE = "last_closing_balance"
 
         const val DEFAULT_LOGIN_URL = "https://cportal.jbvnl.co.in/cportal/#/user/login"
         const val DEFAULT_HIGH_USAGE_THRESHOLD = 5.0f
