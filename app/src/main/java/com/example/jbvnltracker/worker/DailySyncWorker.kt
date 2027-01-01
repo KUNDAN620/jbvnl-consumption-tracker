@@ -48,7 +48,7 @@ class DailySyncWorker(
             return Result.success()
         }
 
-        val syncOutcome = withTimeoutOrNull(55_000L) {
+        val syncOutcome = withTimeoutOrNull(60_000L) {
             runHeadlessWebViewSync(
                 account = prefs.accountNumber,
                 password = prefs.password,
@@ -194,12 +194,9 @@ class DailySyncWorker(
 
                         override fun onDataCaptured(source: String, jsonPayload: String) {
                             val rows = ConsumptionParser.parse(account, source, jsonPayload)
+                            // Only keep best records; let full sequence also grab Profile & Estimate
                             if (rows.size >= bestRecords.size && rows.isNotEmpty()) {
                                 bestRecords = rows.distinctBy { it.readingDate }
-                            }
-                            // Only exit early once we have both ~30 days AND graph snapshot
-                            if (bestRecords.size >= 25 && graphSavedPath != null) {
-                                finish(SyncOutcome.Success(bestRecords, graphSavedPath))
                             }
                         }
 
@@ -210,10 +207,31 @@ class DailySyncWorker(
                             )
                             if (file != null) {
                                 graphSavedPath = file.absolutePath
-                                if (bestRecords.size >= 25) {
-                                    finish(SyncOutcome.Success(bestRecords, graphSavedPath))
-                                }
                             }
+                        }
+
+                        override fun onProfileCaptured(jsonPayload: String) {
+                            try {
+                                val obj = JSONObject(jsonPayload)
+                                val name = obj.optString("consumerName", "").trim()
+                                val bal = obj.optString("availableBalance", "").trim()
+                                val prefs = (applicationContext as JbvnlApp).prefs
+                                if (name.isNotBlank()) prefs.consumerName = name
+                                if (bal.isNotBlank()) prefs.availableBalance = bal
+                            } catch (_: Exception) {}
+                        }
+
+                        override fun onEstimateCaptured(jsonPayload: String) {
+                            try {
+                                val obj = JSONObject(jsonPayload)
+                                val till = obj.optString("tillDateConsumption", "").trim()
+                                val avg = obj.optString("dailyAverageConsumption", "").trim()
+                                val exp = obj.optString("expectedMonthlyConsumption", "").trim()
+                                val prefs = (applicationContext as JbvnlApp).prefs
+                                if (till.isNotBlank()) prefs.tillDateConsumption = till
+                                if (avg.isNotBlank()) prefs.dailyAverageConsumption = avg
+                                if (exp.isNotBlank()) prefs.expectedMonthlyConsumption = exp
+                            } catch (_: Exception) {}
                         }
 
                         override fun onCaptchaDetected() {
@@ -267,16 +285,34 @@ class DailySyncWorker(
                             // 6. Extract 30-day rows from ECharts/Table if API wasn't caught
                             mainHandler.postDelayed({
                                 view.evaluateJavascript("window.jbvnlExtractGraphData();", null)
-                            }, 26000)
+                            }, 25000)
 
-                            // 7. Complete with whatever best 30-day data + graph we captured
+                            // 7. Navigate to View Profile (#/profile) -> Name & Available Balance
+                            mainHandler.postDelayed({
+                                view.evaluateJavascript("window.jbvnlNavigateToProfile();", null)
+                            }, 29000)
+
+                            mainHandler.postDelayed({
+                                view.evaluateJavascript("window.jbvnlExtractProfileData();", null)
+                            }, 33000)
+
+                            // 8. Navigate to View Estimated Consumption (#/estimatedCon)
+                            mainHandler.postDelayed({
+                                view.evaluateJavascript("window.jbvnlNavigateToEstimatedCon();", null)
+                            }, 36000)
+
+                            mainHandler.postDelayed({
+                                view.evaluateJavascript("window.jbvnlExtractEstimatedData();", null)
+                            }, 40000)
+
+                            // 9. Complete with all captured data
                             mainHandler.postDelayed({
                                 if (bestRecords.isNotEmpty()) {
                                     finish(SyncOutcome.Success(bestRecords, graphSavedPath))
                                 } else {
                                     finish(SyncOutcome.Timeout)
                                 }
-                            }, 34000)
+                            }, 43000)
                         }
                     }
 

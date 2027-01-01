@@ -97,11 +97,22 @@ class MainActivity : AppCompatActivity() {
     private fun refreshSummary() {
         val prefs = app.prefs
         val account = prefs.accountNumber
+        binding.tvConsumerName.text = prefs.consumerName.ifBlank { "Consumer Name: —" }
         binding.tvAccountSummary.text = if (account.isNotBlank()) {
             "Account: ${maskAccount(account)}"
         } else {
             "Account: Not configured"
         }
+        binding.tvAvailableBalance.text = if (prefs.availableBalance.isNotBlank()) {
+            "Available Balance: ₹${prefs.availableBalance}"
+        } else {
+            "Available Balance: —"
+        }
+
+        // Exact values from View Estimated Consumption (#/estimatedCon)
+        binding.tvStatTillDate.text = prefs.tillDateConsumption.ifBlank { "—" }
+        binding.tvStatAvg.text = prefs.dailyAverageConsumption.ifBlank { "—" }
+        binding.tvStatExpectedMonthly.text = prefs.expectedMonthlyConsumption.ifBlank { "—" }
 
         binding.tvAutoBadge.text = if (prefs.dailySyncEnabled) "AUTO DAILY" else "MANUAL"
 
@@ -143,30 +154,26 @@ class MainActivity : AppCompatActivity() {
     private fun observeRecords() {
         lifecycleScope.launch {
             app.database.consumptionDao().observeAll().collectLatest { list ->
-                adapter.submitList(list)
-                binding.tvRecordCount.text = "${list.size} days"
+                val sortedByDate = list.sortedByDescending { it.readingDate }
+                val last7Days = sortedByDate.take(7)
+                adapter.submitList(last7Days)
+                binding.tvRecordCount.text = "Showing ${last7Days.size} of ${list.size} saved"
                 binding.tvEmptyState.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
 
                 if (list.isNotEmpty()) {
-                    val total = list.sumOf { it.unitsKwh }
-                    val avg = total / list.size
                     val peak = list.maxByOrNull { it.unitsKwh }
-                    val tariff = app.prefs.tariffPerUnit.toDouble()
-                    val estBill = total * tariff
-
-                    binding.tvStatTotal.text = String.format(Locale.US, "%.1f kWh", total)
-                    binding.tvStatAvg.text = String.format(Locale.US, "%.2f kWh", avg)
                     binding.tvStatPeak.text = if (peak != null) {
                         String.format(Locale.US, "%.1f kWh (%s)", peak.unitsKwh, peak.readingDate)
                     } else {
                         "—"
                     }
-                    binding.tvStatBill.text = String.format(Locale.US, "₹%.0f", estBill)
+                    // Fallback to computed daily average if portal estimate hasn't been synced yet
+                    if (app.prefs.dailyAverageConsumption.isBlank()) {
+                        val avg = list.sumOf { it.unitsKwh } / list.size
+                        binding.tvStatAvg.text = String.format(Locale.US, "%.2f kWh", avg)
+                    }
                 } else {
-                    binding.tvStatTotal.text = "0.0 kWh"
-                    binding.tvStatAvg.text = "0.0 kWh"
                     binding.tvStatPeak.text = "—"
-                    binding.tvStatBill.text = "₹0"
                 }
             }
         }

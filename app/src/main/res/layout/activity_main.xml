@@ -47,15 +47,30 @@
                         android:orientation="horizontal"
                         android:gravity="center_vertical">
 
-                        <TextView
-                            android:id="@+id/tvAccountSummary"
+                        <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="Account: Not configured"
-                            android:textColor="@color/text_primary"
-                            android:textSize="16sp"
-                            android:textStyle="bold" />
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/tvConsumerName"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Consumer Name: —"
+                                android:textColor="@color/text_primary"
+                                android:textSize="17sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvAccountSummary"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="Account: Not configured"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="12sp" />
+                        </LinearLayout>
 
                         <TextView
                             android:id="@+id/tvAutoBadge"
@@ -69,6 +84,19 @@
                             android:textSize="10sp"
                             android:textStyle="bold" />
                     </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvAvailableBalance"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:paddingHorizontal="10dp"
+                        android:paddingVertical="4dp"
+                        android:background="@color/card_tint_teal"
+                        android:text="Available Balance: —"
+                        android:textColor="@color/accent"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
 
                     <TextView
                         android:id="@+id/tvSyncStatus"
@@ -164,16 +192,16 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="30-Day Total"
+                            android:text="Till Date (Current Month)"
                             android:textColor="@color/text_secondary"
                             android:textSize="11sp" />
 
                         <TextView
-                            android:id="@+id/tvStatTotal"
+                            android:id="@+id/tvStatTillDate"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
-                            android:text="0.0 kWh"
+                            android:text="—"
                             android:textColor="@color/primary_dark"
                             android:textSize="17sp"
                             android:textStyle="bold" />
@@ -273,16 +301,16 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Est. 30-Day Bill"
+                            android:text="Expected Monthly"
                             android:textColor="@color/text_secondary"
                             android:textSize="11sp" />
 
                         <TextView
-                            android:id="@+id/tvStatBill"
+                            android:id="@+id/tvStatExpectedMonthly"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
-                            android:text="₹0"
+                            android:text="—"
                             android:textColor="#6A1B9A"
                             android:textSize="17sp"
                             android:textStyle="bold" />
@@ -350,7 +378,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Daily Consumption History"
+                    android:text="Last 7 Days History"
                     android:textColor="@color/text_primary"
                     android:textSize="15sp"
                     android:textStyle="bold" />

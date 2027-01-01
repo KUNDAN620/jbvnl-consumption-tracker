@@ -41,6 +41,18 @@
     }
   }
 
+  function sendProfile(obj) {
+    if (bridge && typeof bridge.onProfileCaptured === "function") {
+      bridge.onProfileCaptured(JSON.stringify(obj));
+    }
+  }
+
+  function sendEstimate(obj) {
+    if (bridge && typeof bridge.onEstimateCaptured === "function") {
+      bridge.onEstimateCaptured(JSON.stringify(obj));
+    }
+  }
+
   // --- 1. Network Interceptor (captures JSON consumption API responses) ---
   const CONSUMPTION_URL_HINTS = [
     "consumptionpatterndata",
@@ -462,6 +474,117 @@
     window.jbvnlSelect30DaysAndTable();
     log("Switching to Table View / waiting for consumption data...");
     return 0;
+  };
+
+  window.jbvnlNavigateToProfile = function () {
+    if (isOnLoginPage()) return false;
+    const hash = (window.location.hash || "").toLowerCase();
+    if (hash.includes("/profile")) {
+      log("Already on Profile page (#/profile).");
+      return true;
+    }
+    const link = document.querySelector('a[href="#/profile"], a[href*="profile"]');
+    if (link && link.offsetParent !== null) {
+      log("Opening View Profile (#/profile)...");
+      link.click();
+      return true;
+    }
+    try {
+      log("Navigating directly to #/profile...");
+      window.location.hash = "#/profile";
+      return true;
+    } catch (_) {}
+    return false;
+  };
+
+  window.jbvnlExtractProfileData = function () {
+    let consumerName = "";
+    let availableBalance = "";
+
+    try {
+      const tables = document.querySelectorAll("div.table-responsive.table-sales table.table, table.table");
+      tables.forEach((table) => {
+        const rows = table.querySelectorAll("tr");
+        rows.forEach((tr) => {
+          const cells = tr.querySelectorAll("td");
+          if (cells.length >= 2) {
+            const label = (cells[0].innerText || "").trim().toLowerCase();
+            const value = (cells[1].innerText || "").trim();
+            if (!consumerName && label === "name" && value) {
+              consumerName = value;
+            }
+            if (!availableBalance && label.includes("available balance") && value) {
+              availableBalance = value;
+            }
+          }
+        });
+      });
+    } catch (_) {}
+
+    if (consumerName || availableBalance) {
+      log("Captured Profile: Name=" + (consumerName ? "OK" : "—") + ", Balance=" + (availableBalance ? "OK" : "—"));
+      sendProfile({ consumerName: consumerName, availableBalance: availableBalance });
+      return true;
+    }
+    log("Profile details not ready yet.");
+    return false;
+  };
+
+  window.jbvnlNavigateToEstimatedCon = function () {
+    if (isOnLoginPage()) return false;
+    const hash = (window.location.hash || "").toLowerCase();
+    if (hash.includes("estimatedcon")) {
+      log("Already on Estimated Consumption page (#/estimatedCon).");
+      return true;
+    }
+    const link = document.querySelector('a[href="#/estimatedCon"], a[href*="estimatedCon"]');
+    if (link && link.offsetParent !== null) {
+      log("Opening View Estimated Consumption (#/estimatedCon)...");
+      link.click();
+      return true;
+    }
+    try {
+      log("Navigating directly to #/estimatedCon...");
+      window.location.hash = "#/estimatedCon";
+      return true;
+    } catch (_) {}
+    return false;
+  };
+
+  window.jbvnlExtractEstimatedData = function () {
+    let tillDate = "";
+    let dailyAvg = "";
+    let expectedMonthly = "";
+
+    try {
+      const rows = document.querySelectorAll("div.mobile-width table tr, table tr");
+      rows.forEach((tr) => {
+        const cells = tr.querySelectorAll("td");
+        if (cells.length >= 2) {
+          const label = (cells[0].innerText || "").trim().toLowerCase();
+          const value = (cells[1].innerText || "").trim();
+          if (!tillDate && label.includes("till date consumption")) {
+            tillDate = value;
+          } else if (!dailyAvg && label.includes("daily average consumption")) {
+            dailyAvg = value;
+          } else if (!expectedMonthly && label.includes("expected monthly consumption")) {
+            expectedMonthly = value;
+          }
+        }
+      });
+    } catch (_) {}
+
+    if (tillDate || dailyAvg || expectedMonthly) {
+      log("Captured Estimated Consumption data from #/estimatedCon.");
+      sendEstimate({
+        tillDateConsumption: tillDate,
+        dailyAverageConsumption: dailyAvg,
+        expectedMonthlyConsumption: expectedMonthly
+      });
+      return true;
+    }
+    log("Estimated Consumption table not ready yet.");
+    return false;
   };
 
   log("Automation script ready.");

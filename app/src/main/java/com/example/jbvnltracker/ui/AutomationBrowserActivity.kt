@@ -152,6 +152,34 @@ class AutomationBrowserActivity : AppCompatActivity() {
                     }
                 }
 
+                override fun onProfileCaptured(jsonPayload: String) {
+                    try {
+                        val obj = JSONObject(jsonPayload)
+                        val name = obj.optString("consumerName", "").trim()
+                        val bal = obj.optString("availableBalance", "").trim()
+                        if (name.isNotBlank()) app.prefs.consumerName = name
+                        if (bal.isNotBlank()) app.prefs.availableBalance = bal
+                        runOnUiThread {
+                            binding.tvLogStatus.text = "Saved Profile (Name & Balance)!"
+                        }
+                    } catch (_: Exception) {}
+                }
+
+                override fun onEstimateCaptured(jsonPayload: String) {
+                    try {
+                        val obj = JSONObject(jsonPayload)
+                        val till = obj.optString("tillDateConsumption", "").trim()
+                        val avg = obj.optString("dailyAverageConsumption", "").trim()
+                        val exp = obj.optString("expectedMonthlyConsumption", "").trim()
+                        if (till.isNotBlank()) app.prefs.tillDateConsumption = till
+                        if (avg.isNotBlank()) app.prefs.dailyAverageConsumption = avg
+                        if (exp.isNotBlank()) app.prefs.expectedMonthlyConsumption = exp
+                        runOnUiThread {
+                            binding.tvLogStatus.text = "Saved Estimated Consumption data!"
+                        }
+                    } catch (_: Exception) {}
+                }
+
                 override fun onCaptchaDetected() {
                     runOnUiThread {
                         binding.tvLogStatus.text =
@@ -193,6 +221,20 @@ class AutomationBrowserActivity : AppCompatActivity() {
                         binding.webView.evaluateJavascript("window.jbvnlSelect30DaysAndTable();", null)
                     }, 19000)
                     handler.postDelayed({ runCaptureGraph() }, 21500)
+                    // 6. Capture Profile (Name & Available Balance)
+                    handler.postDelayed({
+                        binding.webView.evaluateJavascript("window.jbvnlNavigateToProfile();", null)
+                    }, 24500)
+                    handler.postDelayed({
+                        binding.webView.evaluateJavascript("window.jbvnlExtractProfileData();", null)
+                    }, 28000)
+                    // 7. Capture Estimated Consumption (Till date, Daily avg, Expected monthly)
+                    handler.postDelayed({
+                        binding.webView.evaluateJavascript("window.jbvnlNavigateToEstimatedCon();", null)
+                    }, 31000)
+                    handler.postDelayed({
+                        binding.webView.evaluateJavascript("window.jbvnlExtractEstimatedData();", null)
+                    }, 34500)
                 }
             }
 
