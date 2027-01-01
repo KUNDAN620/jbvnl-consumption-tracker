@@ -1,0 +1,426 @@
+/**
+ * JBVNL Customer Portal Automation Script
+ * Injected into Android WebView.
+ *
+ * Strategy:
+ * 1. Hook fetch() and XMLHttpRequest to capture JSON API payloads for consumption pattern.
+ * 2. Detect and fill login inputs (dispatches input/change events for Angular/SPA forms).
+ * 3. Pause immediately if a CAPTCHA is detected (never attempts to bypass CAPTCHAs).
+ * 4. Click Login -> Navigate to "Consumption Pattern" -> Extract graph/chart/table data.
+ */
+(function () {
+  if (window.__jbvnlAutomationLoaded) {
+    return;
+  }
+  window.__jbvnlAutomationLoaded = true;
+
+  const bridge = window.JbvnlBridge;
+
+  function log(message) {
+    if (bridge && typeof bridge.onStatus === "function") {
+      bridge.onStatus(String(message));
+    }
+    console.log("[JBVNL-Auto]", message);
+  }
+
+  function sendData(source, jsonPayload) {
+    if (bridge && typeof bridge.onDataCaptured === "function") {
+      bridge.onDataCaptured(source, typeof jsonPayload === "string" ? jsonPayload : JSON.stringify(jsonPayload));
+    }
+  }
+
+  function notifyCaptcha() {
+    if (bridge && typeof bridge.onCaptchaDetected === "function") {
+      bridge.onCaptchaDetected();
+    }
+  }
+
+  function notifyLoginSuccess() {
+    if (bridge && typeof bridge.onLoginSuccess === "function") {
+      bridge.onLoginSuccess();
+    }
+  }
+
+  // --- 1. Network Interceptor (captures JSON consumption API responses) ---
+  const CONSUMPTION_URL_HINTS = [
+    "consumptionpatterndata",
+    "consumption",
+    "usage",
+    "pattern",
+    "fluentgrid",
+    "graph",
+    "chart",
+    "history",
+    "meter",
+    "unit"
+  ];
+
+  function maybeCaptureApiPayload(url, text) {
+    if (!url || !text) return;
+    const lowerUrl = String(url).toLowerCase();
+    const isRelevant = CONSUMPTION_URL_HINTS.some((h) => lowerUrl.includes(h));
+    if (!isRelevant) return;
+
+    const trimmed = text.trim();
+    if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) return;
+
+    try {
+      const parsed = JSON.parse(trimmed);
+      log("Captured API payload from: " + url);
+      sendData("API", JSON.stringify({ url: url, data: parsed }));
+    } catch (_) {
+      // Not valid JSON
+    }
+  }
+
+  const originalFetch = window.fetch;
+  if (originalFetch) {
+    window.fetch = async function (...args) {
+      const response = await originalFetch.apply(this, args);
+      try {
+        const clone = response.clone();
+        const url = (args[0] && args[0].url) ? args[0].url : String(args[0] || "");
+        clone.text().then((text) => maybeCaptureApiPayload(url, text)).catch(() => {});
+      } catch (_) {}
+      return response;
+    };
+  }
+
+  const origOpen = XMLHttpRequest.prototype.open;
+  const origSend = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.open = function (method, url) {
+    this.__jbvnlUrl = url;
+    return origOpen.apply(this, arguments);
+  };
+  XMLHttpRequest.prototype.send = function () {
+    this.addEventListener("load", function () {
+      try {
+        if (this.responseType === "" || this.responseType === "text") {
+          maybeCaptureApiPayload(this.__jbvnlUrl, this.responseText);
+        }
+      } catch (_) {}
+    });
+    return origSend.apply(this, arguments);
+  };
+
+  // --- 2. DOM helpers (Angular / React safe input filling) ---
+  function setNativeValue(element, value) {
+    const prototype = Object.getPrototypeOf(element);
+    const descriptor = Object.getOwnPropertyDescriptor(prototype, "value") ||
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+    if (descriptor && descriptor.set) {
+      descriptor.set.call(element, value);
+    } else {
+      element.value = value;
+    }
+    element.dispatchEvent(new Event("input", { bubbles: true }));
+    element.dispatchEvent(new Event("change", { bubbles: true }));
+    element.dispatchEvent(new Event("blur", { bubbles: true }));
+  }
+
+  function hasCaptcha() {
+    const selectors = [
+      'iframe[src*="recaptcha"]',
+      'iframe[src*="hcaptcha"]',
+      'iframe[src*="turnstile"]',
+      '.g-recaptcha',
+      'input[name*="captcha" i]',
+      'input[placeholder*="captcha" i]',
+      'img[src*="captcha" i]'
+    ];
+    return selectors.some((sel) => {
+      const el = document.querySelector(sel);
+      return el && el.offsetParent !== null;
+    });
+  }
+
+  function findAccountInput() {
+    const candidates = [
+      'input[formcontrolname="customerNo"]',
+      'input[data-placeholder*="Account/SC Number" i]',
+      'input[formcontrolname*="customer" i]',
+      'input[formcontrolname*="account" i]',
+      'input[formcontrolname*="consumer" i]',
+      'input[formcontrolname*="user" i]',
+      'input[data-placeholder*="account" i]',
+      'input[name*="account" i]',
+      'input[name*="consumer" i]',
+      'input[name*="user" i]',
+      'input[id*="account" i]',
+      'input[id*="consumer" i]',
+      'input[placeholder*="account" i]',
+      'input[placeholder*="consumer" i]',
+      'input[placeholder*="ca number" i]',
+      '#mat-input-0',
+      'input[type="text"]',
+      'input[type="number"]',
+      'input[type="tel"]'
+    ];
+    for (const sel of candidates) {
+      const list = document.querySelectorAll(sel);
+      for (const el of list) {
+        if (el.offsetParent !== null && !el.disabled && el.type !== "password") {
+          return el;
+        }
+      }
+    }
+    return null;
+  }
+
+  function findPasswordInput() {
+    const candidates = [
+      'input[formcontrolname="password"]',
+      '#mat-input-1',
+      'input[type="password"]'
+    ];
+    for (const sel of candidates) {
+      const list = document.querySelectorAll(sel);
+      for (const el of list) {
+        if (el.offsetParent !== null && !el.disabled) {
+          return el;
+        }
+      }
+    }
+    return null;
+  }
+
+  function ensurePasswordRadioSelected() {
+    const radios = Array.from(document.querySelectorAll('mat-radio-button, label'));
+    const pwdRadio = radios.find((el) => {
+      if (el.offsetParent === null) return false;
+      const txt = (el.innerText || "").trim().toLowerCase();
+      return txt === "password";
+    });
+    if (pwdRadio) {
+      const input = pwdRadio.querySelector('input[type="radio"]') || pwdRadio;
+      if (!input.checked && !pwdRadio.classList.contains("mat-radio-checked")) {
+        pwdRadio.click();
+      }
+    }
+  }
+
+  function findLoginButton() {
+    // Exact JBVNL Customer Portal button: <button class="btn btn-success btn-sm">Lets Go</button>
+    const buttons = Array.from(document.querySelectorAll('button, input[type="submit"], a[role="button"]'));
+    const exactMatch = buttons.find((btn) => {
+      if (btn.offsetParent === null || btn.disabled) return false;
+      const text = (btn.innerText || btn.value || "").trim().toLowerCase();
+      return text === "lets go" || text === "let's go" || text === "login" || text === "log in" || text === "sign in";
+    });
+    if (exactMatch) return exactMatch;
+
+    const btnSuccess = document.querySelector("button.btn.btn-success");
+    if (btnSuccess && btnSuccess.offsetParent !== null && !btnSuccess.disabled) {
+      return btnSuccess;
+    }
+
+    const fuzzyMatch = buttons.find((btn) => {
+      if (btn.offsetParent === null || btn.disabled) return false;
+      const text = (btn.innerText || btn.value || "").trim().toLowerCase();
+      return text.includes("lets go") || text.includes("let's go") || text.includes("login");
+    });
+    return fuzzyMatch || null;
+  }
+
+  function isOnLoginPage() {
+    const hash = (window.location.hash || "").toLowerCase();
+    return hash.includes("login") || !!findPasswordInput();
+  }
+
+  // --- 3. Public Automation API called from Kotlin ---
+  window.jbvnlRunLogin = function (accountNumber, password) {
+    if (hasCaptcha()) {
+      log("CAPTCHA detected on page. Please complete it manually.");
+      notifyCaptcha();
+      return false;
+    }
+
+    ensurePasswordRadioSelected();
+
+    const accInput = findAccountInput();
+    const pwdInput = findPasswordInput();
+    if (!accInput || !pwdInput) {
+      log("Waiting for login form fields...");
+      return false;
+    }
+
+    log("Filling Account/SC Number and password...");
+    setNativeValue(accInput, accountNumber);
+    setNativeValue(pwdInput, password);
+
+    const loginBtn = findLoginButton();
+    if (loginBtn) {
+      setTimeout(() => {
+        if (hasCaptcha()) {
+          notifyCaptcha();
+          return;
+        }
+        log("Clicking 'Lets Go' button...");
+        loginBtn.click();
+      }, 450);
+      return true;
+    } else {
+      log("'Lets Go' button not found yet. Please tap it manually if needed.");
+      return false;
+    }
+  };
+
+  function clickRadioByText(matcherFn) {
+    const radios = Array.from(document.querySelectorAll("mat-radio-button"));
+    const match = radios.find((el) => {
+      if (el.offsetParent === null) return false;
+      const txt = (el.innerText || "").trim().toLowerCase();
+      return matcherFn(txt);
+    });
+    if (match) {
+      const label = match.querySelector("label") || match;
+      if (!match.classList.contains("mat-radio-checked")) {
+        label.click();
+      }
+      return true;
+    }
+    return false;
+  }
+
+  window.jbvnlNavigateToConsumption = function () {
+    if (isOnLoginPage()) {
+      return false;
+    }
+    notifyLoginSuccess();
+
+    const hash = (window.location.hash || "").toLowerCase();
+    if (hash.includes("conspattern")) {
+      log("Already on Consumption Pattern page (#/consPattern).");
+      return true;
+    }
+
+    // Exact JBVNL Customer Portal link: <a href="#/consPattern">
+    const exactLink = document.querySelector('a[href="#/consPattern"], a[href*="consPattern"]');
+    if (exactLink && exactLink.offsetParent !== null) {
+      log("Opening Consumption Pattern (#/consPattern)...");
+      exactLink.click();
+      return true;
+    }
+
+    // Fallback: direct hash navigation
+    try {
+      log("Navigating directly to #/consPattern...");
+      window.location.hash = "#/consPattern";
+      return true;
+    } catch (_) {}
+
+    const keywords = ["consumption pattern", "view consumption pattern", "consumption"];
+    const clickables = Array.from(document.querySelectorAll("a, button, li, div[role='menuitem'], span"));
+    for (const kw of keywords) {
+      const target = clickables.find((el) => {
+        if (el.offsetParent === null) return false;
+        const txt = (el.innerText || "").trim().toLowerCase();
+        return txt === kw || (txt.length < 40 && txt.includes(kw));
+      });
+      if (target) {
+        log("Opening '" + (target.innerText || kw).trim() + "'...");
+        target.click();
+        return true;
+      }
+    }
+
+    log("Could not find 'Consumption Pattern' link yet. You can also tap it manually.");
+    return false;
+  };
+
+  window.jbvnlSelect30DaysAndTable = function () {
+    // Select KWH unit and 30 Days period so we capture full daily history
+    clickRadioByText((t) => t === "kwh");
+    clickRadioByText((t) => t.includes("30 days") || t === "30");
+    // Switch to Table View (mat-radio-button with icon "table_chart") for exact DOM rows
+    const switched = clickRadioByText((t) => t.includes("table_chart") || t.includes("table"));
+    if (switched) {
+      log("Switched to Table View (30 Days, KWH)...");
+    }
+    return switched;
+  };
+
+  window.jbvnlExtractGraphData = function () {
+    const extracted = [];
+
+    // Strategy A: Exact JBVNL Angular Material Table (td.mat-column-lpDate & td.mat-column-kWImp)
+    try {
+      const matRows = document.querySelectorAll("table.mat-table tbody tr, table.cdk-table tbody tr");
+      matRows.forEach((tr) => {
+        const dateCell = tr.querySelector("td.mat-column-lpDate, td.cdk-column-lpDate");
+        const valCell = tr.querySelector("td.mat-column-kWImp, td.cdk-column-kWImp");
+        if (dateCell && valCell) {
+          const label = (dateCell.innerText || "").trim();
+          const cleaned = (valCell.innerText || "").replace(/,/g, "").match(/-?\d+(\.\d+)?/);
+          if (label && cleaned) {
+            const val = parseFloat(cleaned[0]);
+            if (!isNaN(val)) {
+              extracted.push({ label: label, value: val, series: "kWh" });
+            }
+          }
+        }
+      });
+    } catch (_) {}
+
+    // Strategy B: Apache ECharts instance (ngx-echarts div[echarts][_echarts_instance_])
+    if (extracted.length === 0) {
+      try {
+        const chartEl = document.querySelector("div[echarts][_echarts_instance_], div[_echarts_instance_]");
+        if (chartEl && window.echarts && typeof window.echarts.getInstanceByDom === "function") {
+          const instance = window.echarts.getInstanceByDom(chartEl);
+          const opt = instance && instance.getOption ? instance.getOption() : null;
+          if (opt && opt.xAxis && opt.series && opt.series.length > 0) {
+            const xData = (opt.xAxis[0] && opt.xAxis[0].data) ? opt.xAxis[0].data : [];
+            const series = opt.series[0];
+            const sData = series.data || [];
+            sData.forEach((rawPt, idx) => {
+              const label = xData[idx] || String(idx + 1);
+              const val = (typeof rawPt === "object" && rawPt !== null)
+                ? parseFloat(rawPt.value)
+                : parseFloat(rawPt);
+              if (!isNaN(val)) {
+                extracted.push({ label: String(label), value: val, series: series.name || "ECharts" });
+              }
+            });
+          }
+        }
+      } catch (_) {}
+    }
+
+    // Strategy C: Generic HTML Table fallback
+    if (extracted.length === 0) {
+      try {
+        const rows = document.querySelectorAll("table tbody tr");
+        rows.forEach((tr) => {
+          const cells = Array.from(tr.querySelectorAll("td")).map((td) => (td.innerText || "").trim());
+          if (cells.length >= 2) {
+            const label = cells[0];
+            for (let i = 1; i < cells.length; i++) {
+              const cleaned = cells[i].replace(/,/g, "").match(/-?\d+(\.\d+)?/);
+              if (cleaned) {
+                const val = parseFloat(cleaned[0]);
+                if (!isNaN(val) && label.length > 0) {
+                  extracted.push({ label: label, value: val, series: "Table" });
+                  break;
+                }
+              }
+            }
+          }
+        });
+      } catch (_) {}
+    }
+
+    if (extracted.length > 0) {
+      log("Extracted " + extracted.length + " consumption data point(s) from #/consPattern.");
+      sendData("CHART", JSON.stringify(extracted));
+      return extracted.length;
+    }
+
+    // If neither table nor ECharts global yielded rows yet, try toggling Table View
+    window.jbvnlSelect30DaysAndTable();
+    log("Switching to Table View / waiting for consumption data...");
+    return 0;
+  };
+
+  log("Automation script ready.");
+})();
