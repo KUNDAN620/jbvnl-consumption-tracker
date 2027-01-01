@@ -77,8 +77,8 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:paddingHorizontal="10dp"
-                            android:paddingVertical="3dp"
-                            android:background="@color/accent"
+                            android:paddingVertical="4dp"
+                            android:background="@drawable/bg_badge_teal"
                             android:text="AUTO DAILY"
                             android:textColor="@android:color/white"
                             android:textSize="10sp"
@@ -90,11 +90,11 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
-                        android:paddingHorizontal="10dp"
-                        android:paddingVertical="4dp"
-                        android:background="@color/card_tint_teal"
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="5dp"
+                        android:background="@drawable/bg_pill_green"
                         android:text="Available Balance: —"
-                        android:textColor="@color/accent"
+                        android:textColor="#0F8A43"
                         android:textSize="13sp"
                         android:textStyle="bold" />
 
@@ -205,7 +205,7 @@
                             android:layout_height="wrap_content"
                             android:paddingHorizontal="10dp"
                             android:paddingVertical="4dp"
-                            android:background="@color/card_tint_blue"
+                            android:background="@drawable/bg_pill_blue"
                             android:text="Month: —"
                             android:textColor="@color/primary_dark"
                             android:textSize="12sp"
@@ -222,17 +222,18 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
+                            android:gravity="center_horizontal"
                             android:orientation="vertical"
                             android:padding="10dp"
                             android:layout_marginEnd="4dp"
-                            android:background="@color/bg_surface">
+                            android:background="@drawable/bg_subbox_neutral">
 
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="Present KWH"
                                 android:textColor="@color/text_secondary"
-                                android:textSize="12sp" />
+                                android:textSize="11sp" />
 
                             <TextView
                                 android:id="@+id/tvBillPresentKwh"
@@ -241,7 +242,7 @@
                                 android:layout_marginTop="4dp"
                                 android:text="—"
                                 android:textColor="@color/text_primary"
-                                android:textSize="16sp"
+                                android:textSize="15sp"
                                 android:textStyle="bold" />
                         </LinearLayout>
 
@@ -249,17 +250,18 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
+                            android:gravity="center_horizontal"
                             android:orientation="vertical"
                             android:padding="10dp"
                             android:layout_marginHorizontal="4dp"
-                            android:background="@color/bg_surface">
+                            android:background="@drawable/bg_subbox_neutral">
 
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="Previous KWH"
                                 android:textColor="@color/text_secondary"
-                                android:textSize="12sp" />
+                                android:textSize="11sp" />
 
                             <TextView
                                 android:id="@+id/tvBillPrevKwh"
@@ -268,25 +270,28 @@
                                 android:layout_marginTop="4dp"
                                 android:text="—"
                                 android:textColor="@color/text_primary"
-                                android:textSize="16sp"
+                                android:textSize="15sp"
                                 android:textStyle="bold" />
                         </LinearLayout>
 
                         <LinearLayout
+                            android:id="@+id/boxBillUnits"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
+                            android:gravity="center_horizontal"
                             android:orientation="vertical"
                             android:padding="10dp"
                             android:layout_marginStart="4dp"
-                            android:background="@color/bg_surface">
+                            android:background="@drawable/bg_subbox_neutral">
 
                             <TextView
+                                android:id="@+id/tvBillUnitsLabel"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="Units"
                                 android:textColor="@color/text_secondary"
-                                android:textSize="12sp" />
+                                android:textSize="11sp" />
 
                             <TextView
                                 android:id="@+id/tvBillUnits"
@@ -295,7 +300,7 @@
                                 android:layout_marginTop="4dp"
                                 android:text="—"
                                 android:textColor="@color/primary"
-                                android:textSize="17sp"
+                                android:textSize="16sp"
                                 android:textStyle="bold" />
                         </LinearLayout>
                     </LinearLayout>
@@ -307,8 +312,8 @@
                         android:layout_marginTop="12dp"
                         android:gravity="center"
                         android:paddingHorizontal="12dp"
-                        android:paddingVertical="8dp"
-                        android:background="#EEF1F6"
+                        android:paddingVertical="9dp"
+                        android:background="@drawable/bg_pill_gray"
                         android:text="Closing Balance: —"
                         android:textColor="@color/text_secondary"
                         android:textSize="15sp"
@@ -329,7 +334,9 @@
                     android:layout_weight="1"
                     android:layout_marginEnd="6dp"
                     app:cardCornerRadius="14dp"
-                    app:cardElevation="1dp"
+                    app:cardElevation="0dp"
+                    app:strokeWidth="1dp"
+                    app:strokeColor="#C5D9F8"
                     app:cardBackgroundColor="@color/card_tint_blue">
 
                     <LinearLayout
@@ -363,7 +370,9 @@
                     android:layout_weight="1"
                     android:layout_marginStart="6dp"
                     app:cardCornerRadius="14dp"
-                    app:cardElevation="1dp"
+                    app:cardElevation="0dp"
+                    app:strokeWidth="1dp"
+                    app:strokeColor="#B7E4DF"
                     app:cardBackgroundColor="@color/card_tint_teal">
 
                     <LinearLayout
@@ -404,7 +413,9 @@
                     android:layout_weight="1"
                     android:layout_marginEnd="6dp"
                     app:cardCornerRadius="14dp"
-                    app:cardElevation="1dp"
+                    app:cardElevation="0dp"
+                    app:strokeWidth="1dp"
+                    app:strokeColor="#F7D5A3"
                     app:cardBackgroundColor="@color/card_tint_amber">
 
                     <LinearLayout
@@ -438,7 +449,9 @@
                     android:layout_weight="1"
                     android:layout_marginStart="6dp"
                     app:cardCornerRadius="14dp"
-                    app:cardElevation="1dp"
+                    app:cardElevation="0dp"
+                    app:strokeWidth="1dp"
+                    app:strokeColor="#DEC6F5"
                     app:cardBackgroundColor="@color/card_tint_purple">
 
                     <LinearLayout
