@@ -7,6 +7,7 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.example.jbvnltracker.data.ConsumptionRecord
 import com.example.jbvnltracker.databinding.ItemConsumptionBinding
+import com.example.jbvnltracker.util.DateSortUtil
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -31,17 +32,9 @@ class ConsumptionAdapter :
         RecyclerView.ViewHolder(binding.root) {
 
         private val timeFormat = SimpleDateFormat("dd MMM, hh:mm a", Locale.US)
-        private val outDayFmt = SimpleDateFormat("EEE, dd MMM yyyy", Locale.US)
-        private val inputFormats = listOf(
-            SimpleDateFormat("yyyy-MM-dd", Locale.US),
-            SimpleDateFormat("dd-MM-yyyy", Locale.US),
-            SimpleDateFormat("dd/MM/yyyy", Locale.US),
-            SimpleDateFormat("dd-MMM-yyyy", Locale.US),
-            SimpleDateFormat("dd MMM yyyy", Locale.US)
-        )
 
         fun bind(record: ConsumptionRecord) {
-            binding.tvDate.text = formatDayLabel(record.readingDate)
+            binding.tvDate.text = DateSortUtil.formatDayLabel(record.readingDate)
             binding.tvUnits.text = String.format(Locale.US, "%.2f kWh", record.unitsKwh)
             val metaParts = buildList {
                 add("Source: ${record.source}")
@@ -49,16 +42,6 @@ class ConsumptionAdapter :
                 add("Saved ${timeFormat.format(Date(record.capturedAtMillis))}")
             }
             binding.tvMeta.text = metaParts.joinToString(" • ")
-        }
-
-        private fun formatDayLabel(raw: String): String {
-            for (fmt in inputFormats) {
-                try {
-                    val parsed = fmt.parse(raw.trim())
-                    if (parsed != null) return outDayFmt.format(parsed)
-                } catch (_: Exception) {}
-            }
-            return raw
         }
     }
 

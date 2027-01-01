@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.View
@@ -16,6 +17,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.jbvnltracker.JbvnlApp
 import com.example.jbvnltracker.databinding.ActivityMainBinding
 import com.example.jbvnltracker.util.CsvExporter
+import com.example.jbvnltracker.util.DateSortUtil
 import com.example.jbvnltracker.util.GraphSnapshotManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
@@ -103,10 +105,29 @@ class MainActivity : AppCompatActivity() {
         } else {
             "Account: Not configured"
         }
-        binding.tvAvailableBalance.text = if (prefs.availableBalance.isNotBlank()) {
-            "Available Balance: ₹${prefs.availableBalance}"
+        if (prefs.availableBalance.isNotBlank()) {
+            val rawBal = prefs.availableBalance
+            val numericBal = rawBal
+                .replace("₹", "")
+                .replace("Rs.", "", ignoreCase = true)
+                .replace("Rs", "", ignoreCase = true)
+                .replace(",", "")
+                .trim()
+                .toDoubleOrNull()
+            binding.tvAvailableBalance.text = "Available Balance: ₹$rawBal"
+            if (numericBal != null && numericBal < 0.0) {
+                // Negative balance -> RED
+                binding.tvAvailableBalance.setTextColor(Color.parseColor("#D93025"))
+                binding.tvAvailableBalance.setBackgroundColor(Color.parseColor("#FDECEC"))
+            } else {
+                // Positive / zero balance -> GREEN
+                binding.tvAvailableBalance.setTextColor(Color.parseColor("#0F8A43"))
+                binding.tvAvailableBalance.setBackgroundColor(Color.parseColor("#E8F7EE"))
+            }
         } else {
-            "Available Balance: —"
+            binding.tvAvailableBalance.text = "Available Balance: —"
+            binding.tvAvailableBalance.setTextColor(Color.parseColor("#5C677D"))
+            binding.tvAvailableBalance.setBackgroundColor(Color.parseColor("#EEF1F6"))
         }
 
         // Exact values from View Estimated Consumption (#/estimatedCon)
@@ -154,7 +175,12 @@ class MainActivity : AppCompatActivity() {
     private fun observeRecords() {
         lifecycleScope.launch {
             app.database.consumptionDao().observeAll().collectLatest { list ->
-                val sortedByDate = list.sortedByDescending { it.readingDate }
+                // Sort chronologically (newest real date first), NOT alphabetically
+                val sortedByDate = list.sortedWith(
+                    compareByDescending<com.example.jbvnltracker.data.ConsumptionRecord> {
+                        DateSortUtil.parseToMillis(it.readingDate)
+                    }.thenByDescending { it.readingDate }
+                )
                 val last7Days = sortedByDate.take(7)
                 adapter.submitList(last7Days)
                 binding.tvRecordCount.text = "Showing ${last7Days.size} of ${list.size} saved"

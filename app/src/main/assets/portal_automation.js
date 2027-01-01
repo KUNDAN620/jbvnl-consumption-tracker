@@ -394,27 +394,80 @@
     return switched;
   };
 
-  window.jbvnlExtractGraphData = function () {
-    const extracted = [];
-
-    // Strategy A: Exact JBVNL Angular Material Table (td.mat-column-lpDate & td.mat-column-kWImp)
-    try {
-      const matRows = document.querySelectorAll("table.mat-table tbody tr, table.cdk-table tbody tr");
-      matRows.forEach((tr) => {
-        const dateCell = tr.querySelector("td.mat-column-lpDate, td.cdk-column-lpDate");
-        const valCell = tr.querySelector("td.mat-column-kWImp, td.cdk-column-kWImp");
-        if (dateCell && valCell) {
-          const label = (dateCell.innerText || "").trim();
-          const cleaned = (valCell.innerText || "").replace(/,/g, "").match(/-?\d+(\.\d+)?/);
-          if (label && cleaned) {
-            const val = parseFloat(cleaned[0]);
-            if (!isNaN(val)) {
-              extracted.push({ label: label, value: val, series: "kWh" });
-            }
+  function readCurrentMatTableRows(targetMap) {
+    let added = 0;
+    const matRows = document.querySelectorAll("table.mat-table tbody tr, table.cdk-table tbody tr");
+    matRows.forEach((tr) => {
+      const dateCell = tr.querySelector("td.mat-column-lpDate, td.cdk-column-lpDate");
+      const valCell = tr.querySelector("td.mat-column-kWImp, td.cdk-column-kWImp");
+      if (dateCell && valCell) {
+        const label = (dateCell.innerText || "").trim();
+        const cleaned = (valCell.innerText || "").replace(/,/g, "").match(/-?\d+(\.\d+)?/);
+        if (label && cleaned) {
+          const val = parseFloat(cleaned[0]);
+          if (!isNaN(val)) {
+            if (!targetMap.has(label)) added++;
+            targetMap.set(label, { label: label, value: val, series: "kWh" });
           }
         }
-      });
+      }
+    });
+    return added;
+  }
+
+  function clickMatPaginatorButton(selector) {
+    const btn = document.querySelector(selector);
+    if (btn && !btn.disabled && btn.getAttribute("aria-disabled") !== "true") {
+      btn.click();
+      return true;
+    }
+    return false;
+  }
+
+  window.jbvnlExtractGraphData = function () {
+    // Strategy A: Exact JBVNL Angular Material Table — read ALL paginator pages
+    try {
+      const hasMatTable = document.querySelector("table.mat-table tbody tr, table.cdk-table tbody tr");
+      if (hasMatTable) {
+        const rowMap = new Map();
+        const hasPaginator = !!document.querySelector("mat-paginator");
+
+        if (!hasPaginator) {
+          readCurrentMatTableRows(rowMap);
+          if (rowMap.size > 0) {
+            const arr = Array.from(rowMap.values());
+            log("Extracted " + arr.length + " consumption data point(s) from #/consPattern table.");
+            sendData("CHART", JSON.stringify(arr));
+            return arr.length;
+          }
+        } else {
+          // Walk back to first page if possible, then collect every page sequentially
+          clickMatPaginatorButton("button.mat-paginator-navigation-first");
+          let pagesWalked = 0;
+
+          const collectStep = function () {
+            readCurrentMatTableRows(rowMap);
+            pagesWalked++;
+            const movedNext = pagesWalked < 12 &&
+              clickMatPaginatorButton("button.mat-paginator-navigation-next");
+            if (movedNext) {
+              setTimeout(collectStep, 350);
+            } else {
+              const arr = Array.from(rowMap.values());
+              if (arr.length > 0) {
+                log("Extracted " + arr.length + " consumption day(s) across " + pagesWalked + " page(s)!");
+                sendData("CHART", JSON.stringify(arr));
+              }
+            }
+          };
+
+          setTimeout(collectStep, 250);
+          return 1;
+        }
+      }
     } catch (_) {}
+
+    const extracted = [];
 
     // Strategy B: Apache ECharts instance (ngx-echarts div[echarts][_echarts_instance_])
     if (extracted.length === 0) {
