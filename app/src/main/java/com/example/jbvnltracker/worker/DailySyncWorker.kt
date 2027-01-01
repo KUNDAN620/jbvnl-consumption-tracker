@@ -16,6 +16,7 @@ import com.example.jbvnltracker.automation.AutomationBridge
 import com.example.jbvnltracker.automation.ConsumptionParser
 import com.example.jbvnltracker.data.AlertAnalyzer
 import com.example.jbvnltracker.data.ConsumptionRecord
+import com.example.jbvnltracker.data.HistoryRetentionHelper
 import com.example.jbvnltracker.util.GraphSnapshotManager
 import com.example.jbvnltracker.util.NotificationHelper
 import kotlinx.coroutines.Dispatchers
@@ -48,7 +49,7 @@ class DailySyncWorker(
             return Result.success()
         }
 
-        val syncOutcome = withTimeoutOrNull(70_000L) {
+        val syncOutcome = withTimeoutOrNull(75_000L) {
             runHeadlessWebViewSync(
                 account = prefs.accountNumber,
                 password = prefs.password,
@@ -70,6 +71,7 @@ class DailySyncWorker(
 
                 withContext(Dispatchers.IO) {
                     app.database.consumptionDao().upsertAll(syncOutcome.records)
+                    HistoryRetentionHelper.enforceRolling90Days(app.database.consumptionDao())
                 }
 
                 if (!syncOutcome.graphPath.isNullOrBlank()) {
@@ -247,6 +249,15 @@ class DailySyncWorker(
                             } catch (_: Exception) {}
                         }
 
+                        override fun onTodaysDetailsCaptured(jsonPayload: String) {
+                            try {
+                                val obj = JSONObject(jsonPayload)
+                                val prefs = (applicationContext as JbvnlApp).prefs
+                                obj.optString("forecast", "").trim().takeIf { it.isNotBlank() }?.let { prefs.portalMonthForecast = it }
+                                obj.optString("readingDateTime", "").trim().takeIf { it.isNotBlank() }?.let { prefs.portalReadingDateTime = it }
+                            } catch (_: Exception) {}
+                        }
+
                         override fun onCaptchaDetected() {
                             finish(SyncOutcome.CaptchaRequired)
                         }
@@ -327,14 +338,23 @@ class DailySyncWorker(
                                 view.evaluateJavascript("window.jbvnlExtractLastMonthlyBill();", null)
                             }, 47000)
 
-                            // 10. Complete with all captured data
+                            // 10. Navigate to View Today's Details (#/todaysDetails)
+                            mainHandler.postDelayed({
+                                view.evaluateJavascript("window.jbvnlNavigateToTodaysDetails();", null)
+                            }, 50000)
+
+                            mainHandler.postDelayed({
+                                view.evaluateJavascript("window.jbvnlExtractTodaysDetails();", null)
+                            }, 54000)
+
+                            // 11. Complete with all captured data
                             mainHandler.postDelayed({
                                 if (bestRecords.isNotEmpty()) {
                                     finish(SyncOutcome.Success(bestRecords, graphSavedPath))
                                 } else {
                                     finish(SyncOutcome.Timeout)
                                 }
-                            }, 51000)
+                            }, 57000)
                         }
                     }
 

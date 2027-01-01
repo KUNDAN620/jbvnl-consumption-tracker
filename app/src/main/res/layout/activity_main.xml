@@ -521,15 +521,6 @@
                     </LinearLayout>
 
                     <TextView
-                        android:id="@+id/tvForecastDetail"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:text="Sync to load consumption forecast"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="12sp" />
-
-                    <TextView
                         android:id="@+id/tvReadingDateTime"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -601,7 +592,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Last 7 Days History"
+                    android:text="90-Day History (By Month)"
                     android:textColor="@color/text_primary"
                     android:textSize="15sp"
                     android:textStyle="bold" />

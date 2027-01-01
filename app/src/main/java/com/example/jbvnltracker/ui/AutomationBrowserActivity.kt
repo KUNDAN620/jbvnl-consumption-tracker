@@ -18,6 +18,7 @@ import com.example.jbvnltracker.JbvnlApp
 import com.example.jbvnltracker.automation.AutomationBridge
 import com.example.jbvnltracker.automation.ConsumptionParser
 import com.example.jbvnltracker.data.AlertAnalyzer
+import com.example.jbvnltracker.data.HistoryRetentionHelper
 import com.example.jbvnltracker.databinding.ActivityAutomationBrowserBinding
 import com.example.jbvnltracker.util.GraphSnapshotManager
 import com.example.jbvnltracker.util.NotificationHelper
@@ -92,6 +93,7 @@ class AutomationBrowserActivity : AppCompatActivity() {
 
                         withContext(Dispatchers.IO) {
                             app.database.consumptionDao().upsertAll(parsed)
+                            HistoryRetentionHelper.enforceRolling90Days(app.database.consumptionDao())
                         }
 
                         val alertNotes = buildList {
@@ -195,6 +197,17 @@ class AutomationBrowserActivity : AppCompatActivity() {
                     } catch (_: Exception) {}
                 }
 
+                override fun onTodaysDetailsCaptured(jsonPayload: String) {
+                    try {
+                        val obj = JSONObject(jsonPayload)
+                        obj.optString("forecast", "").trim().takeIf { it.isNotBlank() }?.let { app.prefs.portalMonthForecast = it }
+                        obj.optString("readingDateTime", "").trim().takeIf { it.isNotBlank() }?.let { app.prefs.portalReadingDateTime = it }
+                        runOnUiThread {
+                            binding.tvLogStatus.text = "Saved Forecast & Reading Date/Time!"
+                        }
+                    } catch (_: Exception) {}
+                }
+
                 override fun onCaptchaDetected() {
                     runOnUiThread {
                         binding.tvLogStatus.text =
@@ -257,6 +270,13 @@ class AutomationBrowserActivity : AppCompatActivity() {
                     handler.postDelayed({
                         binding.webView.evaluateJavascript("window.jbvnlExtractLastMonthlyBill();", null)
                     }, 41500)
+                    // 9. Capture Today's Details (Forecast & Date/Time of Reading)
+                    handler.postDelayed({
+                        binding.webView.evaluateJavascript("window.jbvnlNavigateToTodaysDetails();", null)
+                    }, 44500)
+                    handler.postDelayed({
+                        binding.webView.evaluateJavascript("window.jbvnlExtractTodaysDetails();", null)
+                    }, 48000)
                 }
             }
 

@@ -33,7 +33,7 @@ import java.util.Locale
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
-    private lateinit var adapter: ConsumptionAdapter
+    private lateinit var adapter: MonthGroupAdapter
     private val app by lazy { application as JbvnlApp }
     private var currentGraphPath: String? = null
 
@@ -46,7 +46,7 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        adapter = ConsumptionAdapter()
+        adapter = MonthGroupAdapter { app.prefs.highUsageThreshold.toDouble() }
         binding.rvConsumption.layoutManager = LinearLayoutManager(this)
         binding.rvConsumption.adapter = adapter
 
@@ -185,11 +185,18 @@ class MainActivity : AppCompatActivity() {
         }
         binding.tvSyncStatus.text = "Status: ${prefs.lastSyncStatus}\nLast sync: $lastTime"
 
-        val readingTime = prefs.lastReadingTimestamp.takeIf { it > 0L } ?: prefs.lastSyncTimeMillis
-        val readingTimeText = if (readingTime > 0L) {
-            SimpleDateFormat("dd MMM yyyy, hh:mm:ss a", Locale.US).format(Date(readingTime))
+        // Simple Forecast & Date/Time of Reading directly from View Today's Details (#/todaysDetails)
+        binding.tvForecastValue.text = prefs.portalMonthForecast.ifBlank { "—" }
+        val portalReadingDt = prefs.portalReadingDateTime
+        val readingTimeText = if (portalReadingDt.isNotBlank()) {
+            portalReadingDt
         } else {
-            "—"
+            val fallbackMs = prefs.lastReadingTimestamp.takeIf { it > 0L } ?: prefs.lastSyncTimeMillis
+            if (fallbackMs > 0L) {
+                SimpleDateFormat("dd MMM yyyy, hh:mm:ss a", Locale.US).format(Date(fallbackMs))
+            } else {
+                "—"
+            }
         }
         binding.tvReadingDateTime.text = "Date & Time of Reading: $readingTimeText"
 
@@ -224,15 +231,40 @@ class MainActivity : AppCompatActivity() {
     private fun observeRecords() {
         lifecycleScope.launch {
             app.database.consumptionDao().observeAll().collectLatest { list ->
-                // Sort chronologically (newest real date first), NOT alphabetically
+                // Sort chronologically (newest real date first) and keep rolling 90 days
                 val sortedByDate = list.sortedWith(
                     compareByDescending<com.example.jbvnltracker.data.ConsumptionRecord> {
                         DateSortUtil.parseToMillis(it.readingDate)
                     }.thenByDescending { it.readingDate }
                 )
-                val last7Days = sortedByDate.take(7)
-                adapter.submitList(last7Days)
-                binding.tvRecordCount.text = "Showing ${last7Days.size} of ${list.size} saved"
+
+                val monthKeyFmt = SimpleDateFormat("yyyy-MM", Locale.US)
+                val monthLabelFmt = SimpleDateFormat("MMMM yyyy", Locale.US)
+
+                val grouped = sortedByDate.groupBy { rec ->
+                    val ms = DateSortUtil.parseToMillis(rec.readingDate)
+                    if (ms > 0L) {
+                        monthKeyFmt.format(Date(ms))
+                    } else {
+                        "unknown"
+                    }
+                }.entries.sortedByDescending { it.key }.map { (key, recs) ->
+                    val label = if (key != "unknown") {
+                        val ms = DateSortUtil.parseToMillis(recs.first().readingDate)
+                        if (ms > 0L) monthLabelFmt.format(Date(ms)) else key
+                    } else {
+                        "Other Readings"
+                    }
+                    MonthGroup(
+                        monthKey = key,
+                        monthLabel = label,
+                        totalUnits = recs.sumOf { it.unitsKwh },
+                        records = recs
+                    )
+                }
+
+                adapter.submitGroups(grouped)
+                binding.tvRecordCount.text = "${list.size} / 90 days"
                 binding.tvEmptyState.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
 
                 if (list.isNotEmpty()) {
@@ -242,47 +274,12 @@ class MainActivity : AppCompatActivity() {
                     } else {
                         "—"
                     }
-                    // Fallback to computed daily average if portal estimate hasn't been synced yet
                     if (app.prefs.dailyAverageConsumption.isBlank()) {
                         val avg = list.sumOf { it.unitsKwh } / list.size
                         binding.tvStatAvg.text = String.format(Locale.US, "%.2f kWh", avg)
                     }
-
-                    // Present Month Consumption Forecast (uses current month readings or daily avg × daysInMonth)
-                    val cal = Calendar.getInstance()
-                    val curYear = cal.get(Calendar.YEAR)
-                    val curMonth = cal.get(Calendar.MONTH)
-                    val dayOfMonth = cal.get(Calendar.DAY_OF_MONTH).coerceAtLeast(1)
-                    val totalDaysInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
-
-                    val monthRecords = list.filter { rec ->
-                        val ms = DateSortUtil.parseToMillis(rec.readingDate)
-                        if (ms <= 0L) return@filter false
-                        val c = Calendar.getInstance().apply { timeInMillis = ms }
-                        c.get(Calendar.YEAR) == curYear && c.get(Calendar.MONTH) == curMonth
-                    }
-
-                    val mtdFromRecords = monthRecords.sumOf { it.unitsKwh }
-                    val portalTillDate = parseNumeric(app.prefs.tillDateConsumption)
-                    val portalDailyAvg = parseNumeric(app.prefs.dailyAverageConsumption)
-                    val portalExpected = parseNumeric(app.prefs.expectedMonthlyConsumption)
-
-                    val effectiveMtd = portalTillDate ?: mtdFromRecords
-                    val avgPerDay = portalDailyAvg
-                        ?: if (monthRecords.isNotEmpty()) mtdFromRecords / monthRecords.size else list.sumOf { it.unitsKwh } / list.size
-                    val forecast = portalExpected ?: (avgPerDay * totalDaysInMonth)
-
-                    binding.tvForecastValue.text = String.format(Locale.US, "%.1f kWh", forecast)
-                    binding.tvForecastDetail.text = String.format(
-                        Locale.US,
-                        "So far: %.2f kWh  •  Daily Avg: %.2f kWh/day",
-                        effectiveMtd,
-                        avgPerDay
-                    )
                 } else {
                     binding.tvStatPeak.text = "—"
-                    binding.tvForecastValue.text = "—"
-                    binding.tvForecastDetail.text = "Sync to load consumption forecast"
                 }
             }
         }

@@ -118,6 +118,15 @@ class SecurePrefs(context: Context) {
         get() = prefs.getString(KEY_LAST_CLOSING_BALANCE, "") ?: ""
         set(value) = prefs.edit().putString(KEY_LAST_CLOSING_BALANCE, value.trim()).apply()
 
+    // Exact fields from View Today's Details (#/todaysDetails)
+    var portalMonthForecast: String
+        get() = prefs.getString(KEY_PORTAL_MONTH_FORECAST, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_PORTAL_MONTH_FORECAST, value.trim()).apply()
+
+    var portalReadingDateTime: String
+        get() = prefs.getString(KEY_PORTAL_READING_DATETIME, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_PORTAL_READING_DATETIME, value.trim()).apply()
+
     fun hasCredentials(): Boolean = accountNumber.isNotBlank() && password.isNotBlank()
 
     companion object {
@@ -144,6 +153,8 @@ class SecurePrefs(context: Context) {
         private const val KEY_LAST_PREVIOUS_KWH = "last_previous_kwh"
         private const val KEY_LAST_BILL_UNITS = "last_bill_units"
         private const val KEY_LAST_CLOSING_BALANCE = "last_closing_balance"
+        private const val KEY_PORTAL_MONTH_FORECAST = "portal_month_forecast"
+        private const val KEY_PORTAL_READING_DATETIME = "portal_reading_datetime"
 
         const val DEFAULT_LOGIN_URL = "https://cportal.jbvnl.co.in/cportal/#/user/login"
         const val DEFAULT_HIGH_USAGE_THRESHOLD = 5.0f

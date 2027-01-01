@@ -24,6 +24,9 @@ interface ConsumptionDao {
     @Query("SELECT COUNT(*) FROM consumption_records")
     suspend fun count(): Int
 
+    @Query("DELETE FROM consumption_records WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<Long>)
+
     @Query("DELETE FROM consumption_records")
     suspend fun clearAll()
 }

@@ -59,6 +59,12 @@
     }
   }
 
+  function sendTodaysDetails(obj) {
+    if (bridge && typeof bridge.onTodaysDetailsCaptured === "function") {
+      bridge.onTodaysDetailsCaptured(JSON.stringify(obj));
+    }
+  }
+
   // --- 1. Network Interceptor (captures JSON consumption API responses) ---
   const CONSUMPTION_URL_HINTS = [
     "consumptionpatterndata",
@@ -717,6 +723,60 @@
     }, 600);
 
     return true;
+  };
+
+  window.jbvnlNavigateToTodaysDetails = function () {
+    if (isOnLoginPage()) return false;
+    const hash = (window.location.hash || "").toLowerCase();
+    if (hash.includes("todaysdetails")) {
+      log("Already on Today's Details (#/todaysDetails).");
+      return true;
+    }
+    const link = document.querySelector('a[href="#/todaysDetails"], a[href*="todaysDetails"]');
+    if (link && link.offsetParent !== null) {
+      log("Opening View Today's Details (#/todaysDetails)...");
+      link.click();
+      return true;
+    }
+    try {
+      log("Navigating directly to #/todaysDetails...");
+      window.location.hash = "#/todaysDetails";
+      return true;
+    } catch (_) {}
+    return false;
+  };
+
+  window.jbvnlExtractTodaysDetails = function () {
+    let forecast = "";
+    let readingDateTime = "";
+
+    try {
+      const rows = document.querySelectorAll(".table-responsive.table-sales table.table tr, table.table tr");
+      rows.forEach((tr) => {
+        const labelEl = tr.querySelector("td.text") || tr.querySelector("td:nth-child(1)");
+        const valEl = tr.querySelector("td.text-right") || tr.querySelector("td:nth-child(2)");
+        if (!labelEl || !valEl) return;
+
+        const label = (labelEl.innerText || "").trim().toLowerCase();
+        const value = (valEl.innerText || "").trim();
+        if (!forecast && label.includes("present month consumption forecast") && value) {
+          forecast = value;
+        } else if (!readingDateTime && label.includes("date and time of reading") && value) {
+          readingDateTime = value;
+        }
+      });
+    } catch (_) {}
+
+    if (forecast || readingDateTime) {
+      log("Captured Forecast & Reading Date/Time from #/todaysDetails!");
+      sendTodaysDetails({
+        forecast: forecast,
+        readingDateTime: readingDateTime
+      });
+      return true;
+    }
+    log("Today's Details table not ready yet.");
+    return false;
   };
 
   log("Automation script ready.");
