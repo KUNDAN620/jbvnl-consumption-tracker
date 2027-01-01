@@ -31,7 +31,7 @@ class ConsumptionAdapter :
     class ViewHolder(private val binding: ItemConsumptionBinding) :
         RecyclerView.ViewHolder(binding.root) {
 
-        private val timeFormat = SimpleDateFormat("dd MMM, hh:mm a", Locale.US)
+        private val timeFormat = SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US)
 
         fun bind(record: ConsumptionRecord) {
             binding.tvDate.text = DateSortUtil.formatDayLabel(record.readingDate)

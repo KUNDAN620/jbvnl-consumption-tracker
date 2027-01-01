@@ -93,6 +93,10 @@ class SecurePrefs(context: Context) {
         get() = prefs.getString(KEY_EXPECTED_MONTHLY_CON, "") ?: ""
         set(value) = prefs.edit().putString(KEY_EXPECTED_MONTHLY_CON, value.trim()).apply()
 
+    var lastReadingTimestamp: Long
+        get() = prefs.getLong(KEY_LAST_READING_TIME, 0L)
+        set(value) = prefs.edit().putLong(KEY_LAST_READING_TIME, value).apply()
+
     fun hasCredentials(): Boolean = accountNumber.isNotBlank() && password.isNotBlank()
 
     companion object {
@@ -113,6 +117,7 @@ class SecurePrefs(context: Context) {
         private const val KEY_TILL_DATE_CON = "till_date_consumption"
         private const val KEY_DAILY_AVG_CON = "daily_avg_consumption"
         private const val KEY_EXPECTED_MONTHLY_CON = "expected_monthly_consumption"
+        private const val KEY_LAST_READING_TIME = "last_reading_timestamp"
 
         const val DEFAULT_LOGIN_URL = "https://cportal.jbvnl.co.in/cportal/#/user/login"
         const val DEFAULT_HIGH_USAGE_THRESHOLD = 5.0f

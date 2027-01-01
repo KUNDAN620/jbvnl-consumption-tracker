@@ -114,6 +114,7 @@ class AutomationBrowserActivity : AppCompatActivity() {
 
                         latestSavedCount = maxOf(latestSavedCount, parsed.size)
                         app.prefs.lastSyncTimeMillis = System.currentTimeMillis()
+                        app.prefs.lastReadingTimestamp = System.currentTimeMillis()
                         app.prefs.lastSyncStatus = "Saved $latestSavedCount day(s) ($source)"
                         app.prefs.lastAlertSummary = if (alertNotes.isEmpty()) {
                             "No alerts"

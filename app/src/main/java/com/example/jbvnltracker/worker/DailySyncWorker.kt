@@ -95,6 +95,7 @@ class DailySyncWorker(
                 }
 
                 prefs.lastSyncTimeMillis = System.currentTimeMillis()
+                prefs.lastReadingTimestamp = System.currentTimeMillis()
                 prefs.lastSyncStatus = "Synced ${syncOutcome.records.size} day(s)" +
                     if (syncOutcome.graphPath != null) " + graph saved" else ""
                 prefs.lastAlertSummary = if (alertNotes.isEmpty()) {

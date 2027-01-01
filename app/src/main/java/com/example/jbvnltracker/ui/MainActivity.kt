@@ -25,6 +25,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -144,6 +145,14 @@ class MainActivity : AppCompatActivity() {
         }
         binding.tvSyncStatus.text = "Status: ${prefs.lastSyncStatus}\nLast sync: $lastTime"
 
+        val readingTime = prefs.lastReadingTimestamp.takeIf { it > 0L } ?: prefs.lastSyncTimeMillis
+        val readingTimeText = if (readingTime > 0L) {
+            SimpleDateFormat("dd MMM yyyy, hh:mm:ss a", Locale.US).format(Date(readingTime))
+        } else {
+            "—"
+        }
+        binding.tvReadingDateTime.text = "Date & Time of Reading: $readingTimeText"
+
         val alertText = prefs.lastAlertSummary.ifBlank { "No alerts" }
         val changeFlag = if (prefs.alertOnReadingChange) "on" else "off"
         binding.tvAlertSummary.text =
@@ -198,11 +207,57 @@ class MainActivity : AppCompatActivity() {
                         val avg = list.sumOf { it.unitsKwh } / list.size
                         binding.tvStatAvg.text = String.format(Locale.US, "%.2f kWh", avg)
                     }
+
+                    // Present Month Consumption Forecast (uses current month readings or daily avg × daysInMonth)
+                    val cal = Calendar.getInstance()
+                    val curYear = cal.get(Calendar.YEAR)
+                    val curMonth = cal.get(Calendar.MONTH)
+                    val dayOfMonth = cal.get(Calendar.DAY_OF_MONTH).coerceAtLeast(1)
+                    val totalDaysInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
+
+                    val monthRecords = list.filter { rec ->
+                        val ms = DateSortUtil.parseToMillis(rec.readingDate)
+                        if (ms <= 0L) return@filter false
+                        val c = Calendar.getInstance().apply { timeInMillis = ms }
+                        c.get(Calendar.YEAR) == curYear && c.get(Calendar.MONTH) == curMonth
+                    }
+
+                    val mtdFromRecords = monthRecords.sumOf { it.unitsKwh }
+                    val portalTillDate = parseNumeric(app.prefs.tillDateConsumption)
+                    val portalDailyAvg = parseNumeric(app.prefs.dailyAverageConsumption)
+                    val portalExpected = parseNumeric(app.prefs.expectedMonthlyConsumption)
+
+                    val effectiveMtd = portalTillDate ?: mtdFromRecords
+                    val avgPerDay = portalDailyAvg
+                        ?: if (monthRecords.isNotEmpty()) mtdFromRecords / monthRecords.size else list.sumOf { it.unitsKwh } / list.size
+                    val forecast = portalExpected ?: (avgPerDay * totalDaysInMonth)
+                    val pct = ((dayOfMonth.toDouble() / totalDaysInMonth.toDouble()) * 100.0).toInt().coerceIn(0, 100)
+
+                    binding.tvForecastValue.text = String.format(Locale.US, "%.1f kWh", forecast)
+                    binding.progressMonthForecast.progress = pct
+                    binding.tvForecastDetail.text = String.format(
+                        Locale.US,
+                        "Day %d of %d (%d%%) • So far: %.2f kWh • Avg: %.2f/day",
+                        dayOfMonth,
+                        totalDaysInMonth,
+                        pct,
+                        effectiveMtd,
+                        avgPerDay
+                    )
                 } else {
                     binding.tvStatPeak.text = "—"
+                    binding.tvForecastValue.text = "—"
+                    binding.progressMonthForecast.progress = 0
+                    binding.tvForecastDetail.text = "Day — of — • Sync to calculate forecast"
                 }
             }
         }
+    }
+
+    private fun parseNumeric(raw: String): Double? {
+        if (raw.isBlank()) return null
+        val match = Regex("-?\\d+(?:\\.\\d+)?").find(raw.replace(",", "")) ?: return null
+        return match.value.toDoubleOrNull()
     }
 
     private fun observeUnreadNotifications() {
