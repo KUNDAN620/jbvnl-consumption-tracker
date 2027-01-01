@@ -141,6 +141,21 @@ class MainActivity : AppCompatActivity() {
         binding.tvBillPresentKwh.text = prefs.lastPresentKwh.ifBlank { "—" }
         binding.tvBillPrevKwh.text = prefs.lastPreviousKwh.ifBlank { "—" }
         binding.tvBillUnits.text = prefs.lastBillUnits.ifBlank { "—" }
+        val unitsNum = parseNumeric(prefs.lastBillUnits)
+        if (unitsNum != null) {
+            if (unitsNum > 200.0) {
+                binding.tvBillUnits.setTextColor(Color.parseColor("#D93025"))
+                binding.tvBillUnits.setBackgroundColor(Color.parseColor("#FDECEC"))
+            } else {
+                binding.tvBillUnits.setTextColor(Color.parseColor("#0F8A43"))
+                binding.tvBillUnits.setBackgroundColor(Color.parseColor("#E8F7EE"))
+            }
+            binding.tvBillUnits.setPadding(12, 4, 12, 4)
+        } else {
+            binding.tvBillUnits.setTextColor(Color.parseColor("#0B4F9E"))
+            binding.tvBillUnits.setBackgroundColor(Color.TRANSPARENT)
+            binding.tvBillUnits.setPadding(0, 0, 0, 0)
+        }
 
         if (prefs.lastClosingBalance.isNotBlank()) {
             val cbRaw = prefs.lastClosingBalance
