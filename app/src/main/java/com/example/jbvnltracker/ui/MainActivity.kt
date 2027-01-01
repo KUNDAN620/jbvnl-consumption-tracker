@@ -138,6 +138,7 @@ class MainActivity : AppCompatActivity() {
         binding.tvStatExpectedMonthly.text = prefs.expectedMonthlyConsumption.ifBlank { "—" }
 
         // Last Monthly Bill Summary (#/spmMonthlyBillhistory)
+        binding.tvLastBillTitle.text = formatBillSummaryTitle(prefs.lastBillMonth)
         binding.tvLastBillMonth.text = if (prefs.lastBillMonth.isNotBlank()) "Bill: ${prefs.lastBillMonth}" else "Month: —"
         binding.tvBillPresentKwh.text = prefs.lastPresentKwh.ifBlank { "—" }
         binding.tvBillPrevKwh.text = prefs.lastPreviousKwh.ifBlank { "—" }
@@ -283,6 +284,23 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    private fun formatBillSummaryTitle(rawMonth: String): String {
+        val ms = DateSortUtil.parseToMillis(rawMonth)
+        if (ms > 0L) {
+            val monthName = SimpleDateFormat("MMMM", Locale.US).format(Date(ms))
+            return "$monthName Month Bill Summary"
+        }
+        val lower = rawMonth.lowercase(Locale.US)
+        val months = listOf(
+            "jan" to "January", "feb" to "February", "mar" to "March",
+            "apr" to "April", "may" to "May", "jun" to "June",
+            "jul" to "July", "aug" to "August", "sep" to "September",
+            "oct" to "October", "nov" to "November", "dec" to "December"
+        )
+        val matched = months.firstOrNull { lower.contains(it.first) }
+        return if (matched != null) "${matched.second} Month Bill Summary" else "December Month Bill Summary"
     }
 
     private fun parseNumeric(raw: String): Double? {

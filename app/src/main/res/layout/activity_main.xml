@@ -191,10 +191,11 @@
                         android:gravity="center_vertical">
 
                         <TextView
+                            android:id="@+id/tvLastBillTitle"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="Last Monthly Bill Summary"
+                            android:text="December Month Bill Summary"
                             android:textColor="#58A6FF"
                             android:textSize="16sp"
                             android:textStyle="bold" />
