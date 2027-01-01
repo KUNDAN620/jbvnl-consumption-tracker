@@ -105,9 +105,9 @@ class MonthGroupAdapter(
                     tvDate.text = DateSortUtil.formatDayLabel(rec.readingDate)
                     tvUnits.text = String.format(Locale.US, "%.2f kWh", rec.unitsKwh)
                     if (rec.unitsKwh > threshold) {
-                        tvUnits.setTextColor(Color.parseColor("#F57C00"))
+                        tvUnits.setTextColor(Color.parseColor("#F59E0B"))
                     } else {
-                        tvUnits.setTextColor(Color.parseColor("#0B4F9E"))
+                        tvUnits.setTextColor(Color.parseColor("#58A6FF"))
                     }
                     tvMeta.text = "Source: ${rec.source} • Saved ${savedTimeFmt.format(Date(rec.capturedAtMillis))}"
 

@@ -18,11 +18,11 @@
         android:id="@+id/tvLogStatus"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="#E8F0FE"
+        android:background="#10233E"
         android:paddingHorizontal="12dp"
         android:paddingVertical="8dp"
         android:text="Opening JBVNL portal..."
-        android:textColor="@color/primary_dark"
+        android:textColor="#79B8FF"
         android:textSize="12sp" />
 
     <WebView

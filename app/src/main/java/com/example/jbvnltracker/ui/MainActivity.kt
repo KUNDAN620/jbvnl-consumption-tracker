@@ -118,17 +118,17 @@ class MainActivity : AppCompatActivity() {
                 .toDoubleOrNull()
             binding.tvAvailableBalance.text = "Available Balance: ₹$rawBal"
             if (numericBal != null && numericBal < 0.0) {
-                // Negative balance -> RED rounded pill
-                binding.tvAvailableBalance.setTextColor(Color.parseColor("#D93025"))
+                // Negative balance -> RED rounded pill (dark theme)
+                binding.tvAvailableBalance.setTextColor(Color.parseColor("#F85149"))
                 binding.tvAvailableBalance.setBackgroundResource(R.drawable.bg_pill_red)
             } else {
-                // Positive / zero balance -> GREEN rounded pill
-                binding.tvAvailableBalance.setTextColor(Color.parseColor("#0F8A43"))
+                // Positive / zero balance -> GREEN rounded pill (dark theme)
+                binding.tvAvailableBalance.setTextColor(Color.parseColor("#3FB950"))
                 binding.tvAvailableBalance.setBackgroundResource(R.drawable.bg_pill_green)
             }
         } else {
             binding.tvAvailableBalance.text = "Available Balance: —"
-            binding.tvAvailableBalance.setTextColor(Color.parseColor("#5C677D"))
+            binding.tvAvailableBalance.setTextColor(Color.parseColor("#8B949E"))
             binding.tvAvailableBalance.setBackgroundResource(R.drawable.bg_pill_gray)
         }
 
@@ -146,17 +146,17 @@ class MainActivity : AppCompatActivity() {
         if (unitsNum != null) {
             if (unitsNum > 200.0) {
                 binding.boxBillUnits.setBackgroundResource(R.drawable.bg_pill_red)
-                binding.tvBillUnitsLabel.setTextColor(Color.parseColor("#D93025"))
-                binding.tvBillUnits.setTextColor(Color.parseColor("#D93025"))
+                binding.tvBillUnitsLabel.setTextColor(Color.parseColor("#F85149"))
+                binding.tvBillUnits.setTextColor(Color.parseColor("#F85149"))
             } else {
                 binding.boxBillUnits.setBackgroundResource(R.drawable.bg_pill_green)
-                binding.tvBillUnitsLabel.setTextColor(Color.parseColor("#0F8A43"))
-                binding.tvBillUnits.setTextColor(Color.parseColor("#0F8A43"))
+                binding.tvBillUnitsLabel.setTextColor(Color.parseColor("#3FB950"))
+                binding.tvBillUnits.setTextColor(Color.parseColor("#3FB950"))
             }
         } else {
             binding.boxBillUnits.setBackgroundResource(R.drawable.bg_subbox_neutral)
-            binding.tvBillUnitsLabel.setTextColor(Color.parseColor("#5C677D"))
-            binding.tvBillUnits.setTextColor(Color.parseColor("#0B4F9E"))
+            binding.tvBillUnitsLabel.setTextColor(Color.parseColor("#8B949E"))
+            binding.tvBillUnits.setTextColor(Color.parseColor("#58A6FF"))
         }
 
         if (prefs.lastClosingBalance.isNotBlank()) {
@@ -164,15 +164,15 @@ class MainActivity : AppCompatActivity() {
             val cbNum = parseNumeric(cbRaw)
             binding.tvBillClosingBalance.text = "Closing Balance: ₹$cbRaw"
             if (cbNum != null && cbNum < 0.0) {
-                binding.tvBillClosingBalance.setTextColor(Color.parseColor("#D93025"))
+                binding.tvBillClosingBalance.setTextColor(Color.parseColor("#F85149"))
                 binding.tvBillClosingBalance.setBackgroundResource(R.drawable.bg_pill_red)
             } else {
-                binding.tvBillClosingBalance.setTextColor(Color.parseColor("#0F8A43"))
+                binding.tvBillClosingBalance.setTextColor(Color.parseColor("#3FB950"))
                 binding.tvBillClosingBalance.setBackgroundResource(R.drawable.bg_pill_green)
             }
         } else {
             binding.tvBillClosingBalance.text = "Closing Balance: —"
-            binding.tvBillClosingBalance.setTextColor(Color.parseColor("#5C677D"))
+            binding.tvBillClosingBalance.setTextColor(Color.parseColor("#8B949E"))
             binding.tvBillClosingBalance.setBackgroundResource(R.drawable.bg_pill_gray)
         }
 

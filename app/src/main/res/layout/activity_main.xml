@@ -10,10 +10,10 @@
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
-        android:background="@color/primary"
+        android:background="#0B192C"
         app:title="@string/app_name"
-        app:subtitle="Automated 30-Day Electricity Monitor"
-        app:subtitleTextColor="#DCEBFF"
+        app:subtitle="Automated 90-Day Electricity Monitor"
+        app:subtitleTextColor="#79B8FF"
         app:titleTextColor="@android:color/white" />
 
     <androidx.core.widget.NestedScrollView
@@ -94,7 +94,7 @@
                         android:paddingVertical="5dp"
                         android:background="@drawable/bg_pill_green"
                         android:text="Available Balance: —"
-                        android:textColor="#0F8A43"
+                        android:textColor="#3FB950"
                         android:textSize="13sp"
                         android:textStyle="bold" />
 
@@ -175,7 +175,7 @@
                 app:cardCornerRadius="18dp"
                 app:cardElevation="3dp"
                 app:strokeWidth="1dp"
-                app:strokeColor="#D5E3F7"
+                app:strokeColor="#1F6FEB"
                 app:cardBackgroundColor="@color/card_bg">
 
                 <LinearLayout
@@ -195,7 +195,7 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:text="Last Monthly Bill Summary"
-                            android:textColor="@color/primary_dark"
+                            android:textColor="#58A6FF"
                             android:textSize="16sp"
                             android:textStyle="bold" />
 
@@ -207,7 +207,7 @@
                             android:paddingVertical="4dp"
                             android:background="@drawable/bg_pill_blue"
                             android:text="Month: —"
-                            android:textColor="@color/primary_dark"
+                            android:textColor="#79B8FF"
                             android:textSize="12sp"
                             android:textStyle="bold" />
                     </LinearLayout>
@@ -336,7 +336,7 @@
                     app:cardCornerRadius="14dp"
                     app:cardElevation="0dp"
                     app:strokeWidth="1dp"
-                    app:strokeColor="#C5D9F8"
+                    app:strokeColor="#1F6FEB"
                     app:cardBackgroundColor="@color/card_tint_blue">
 
                     <LinearLayout
@@ -358,7 +358,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
                             android:text="—"
-                            android:textColor="@color/primary_dark"
+                            android:textColor="#58A6FF"
                             android:textSize="17sp"
                             android:textStyle="bold" />
                     </LinearLayout>
@@ -372,7 +372,7 @@
                     app:cardCornerRadius="14dp"
                     app:cardElevation="0dp"
                     app:strokeWidth="1dp"
-                    app:strokeColor="#B7E4DF"
+                    app:strokeColor="#0EA5E9"
                     app:cardBackgroundColor="@color/card_tint_teal">
 
                     <LinearLayout
@@ -415,7 +415,7 @@
                     app:cardCornerRadius="14dp"
                     app:cardElevation="0dp"
                     app:strokeWidth="1dp"
-                    app:strokeColor="#F7D5A3"
+                    app:strokeColor="#D29922"
                     app:cardBackgroundColor="@color/card_tint_amber">
 
                     <LinearLayout
@@ -451,7 +451,7 @@
                     app:cardCornerRadius="14dp"
                     app:cardElevation="0dp"
                     app:strokeWidth="1dp"
-                    app:strokeColor="#DEC6F5"
+                    app:strokeColor="#8957E5"
                     app:cardBackgroundColor="@color/card_tint_purple">
 
                     <LinearLayout
@@ -473,7 +473,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
                             android:text="—"
-                            android:textColor="#6A1B9A"
+                            android:textColor="#C084FC"
                             android:textSize="17sp"
                             android:textStyle="bold" />
                     </LinearLayout>
