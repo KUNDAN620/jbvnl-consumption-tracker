@@ -269,24 +269,18 @@ class MainActivity : AppCompatActivity() {
                     val avgPerDay = portalDailyAvg
                         ?: if (monthRecords.isNotEmpty()) mtdFromRecords / monthRecords.size else list.sumOf { it.unitsKwh } / list.size
                     val forecast = portalExpected ?: (avgPerDay * totalDaysInMonth)
-                    val pct = ((dayOfMonth.toDouble() / totalDaysInMonth.toDouble()) * 100.0).toInt().coerceIn(0, 100)
 
                     binding.tvForecastValue.text = String.format(Locale.US, "%.1f kWh", forecast)
-                    binding.progressMonthForecast.progress = pct
                     binding.tvForecastDetail.text = String.format(
                         Locale.US,
-                        "Day %d of %d (%d%%) • So far: %.2f kWh • Avg: %.2f/day",
-                        dayOfMonth,
-                        totalDaysInMonth,
-                        pct,
+                        "So far: %.2f kWh  •  Daily Avg: %.2f kWh/day",
                         effectiveMtd,
                         avgPerDay
                     )
                 } else {
                     binding.tvStatPeak.text = "—"
                     binding.tvForecastValue.text = "—"
-                    binding.progressMonthForecast.progress = 0
-                    binding.tvForecastDetail.text = "Day — of — • Sync to calculate forecast"
+                    binding.tvForecastDetail.text = "Sync to load consumption forecast"
                 }
             }
         }
