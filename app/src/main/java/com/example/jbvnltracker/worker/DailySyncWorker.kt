@@ -1,11 +1,6 @@
 package com.example.jbvnltracker.worker
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.webkit.CookieManager
@@ -14,15 +9,15 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.example.jbvnltracker.JbvnlApp
 import com.example.jbvnltracker.automation.AutomationBridge
 import com.example.jbvnltracker.automation.ConsumptionParser
+import com.example.jbvnltracker.data.AlertAnalyzer
 import com.example.jbvnltracker.data.ConsumptionRecord
-import com.example.jbvnltracker.ui.AutomationBrowserActivity
-import com.example.jbvnltracker.ui.MainActivity
+import com.example.jbvnltracker.util.GraphSnapshotManager
+import com.example.jbvnltracker.util.NotificationHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -31,9 +26,13 @@ import org.json.JSONObject
 import kotlin.coroutines.resume
 
 /**
- * Daily background worker that opens the JBVNL portal in a temporary WebView,
- * runs portal_automation.js, stores captured consumption records in Room,
- * and shows a notification summarizing the result.
+ * Daily background worker that:
+ * 1. Logs into the JBVNL portal and navigates to #/consPattern.
+ * 2. Selects 30 Days • KWH • Graph View and saves a PNG snapshot of the 30-day graph.
+ * 3. Captures all 30 days of readings (API JSON -> Table View / ECharts).
+ * 4. Compares against previously saved Room readings and fires alerts for:
+ *    - Any altered historical reading
+ *    - Daily consumption above threshold (default 5.0 units)
  */
 class DailySyncWorker(
     appContext: Context,
@@ -49,7 +48,7 @@ class DailySyncWorker(
             return Result.success()
         }
 
-        val syncOutcome = withTimeoutOrNull(45_000L) {
+        val syncOutcome = withTimeoutOrNull(55_000L) {
             runHeadlessWebViewSync(
                 account = prefs.accountNumber,
                 password = prefs.password,
@@ -59,21 +58,64 @@ class DailySyncWorker(
 
         return when (syncOutcome) {
             is SyncOutcome.Success -> {
+                val threshold = prefs.highUsageThreshold.toDouble()
+                val existing = withContext(Dispatchers.IO) {
+                    app.database.consumptionDao().getAllOnce()
+                }
+                val analysis = AlertAnalyzer.analyze(
+                    existing = existing,
+                    incoming = syncOutcome.records,
+                    highUsageThreshold = threshold
+                )
+
                 withContext(Dispatchers.IO) {
                     app.database.consumptionDao().upsertAll(syncOutcome.records)
                 }
+
+                if (!syncOutcome.graphPath.isNullOrBlank()) {
+                    prefs.lastGraphPath = syncOutcome.graphPath
+                }
+
+                val alertNotes = buildList {
+                    if (prefs.alertOnReadingChange && analysis.alteredReadings.isNotEmpty()) {
+                        NotificationHelper.showAlteredReadingsAlert(
+                            applicationContext,
+                            analysis.alteredReadings
+                        )
+                        add("${analysis.alteredReadings.size} altered")
+                    }
+                    if (analysis.highUsageReadings.isNotEmpty()) {
+                        NotificationHelper.showHighUsageAlert(
+                            applicationContext,
+                            analysis.highUsageReadings,
+                            threshold
+                        )
+                        add("${analysis.highUsageReadings.size} high (>${threshold}u)")
+                    }
+                }
+
                 prefs.lastSyncTimeMillis = System.currentTimeMillis()
-                prefs.lastSyncStatus = "Synced ${syncOutcome.records.size} point(s)"
-                showNotification(
+                prefs.lastSyncStatus = "Synced ${syncOutcome.records.size} day(s)" +
+                    if (syncOutcome.graphPath != null) " + graph saved" else ""
+                prefs.lastAlertSummary = if (alertNotes.isEmpty()) {
+                    "No alerts"
+                } else {
+                    alertNotes.joinToString(" • ")
+                }
+
+                NotificationHelper.showSyncNotification(
+                    applicationContext,
                     "JBVNL Daily Sync Complete",
-                    "Saved ${syncOutcome.records.size} consumption reading(s)."
+                    "Saved ${syncOutcome.records.size} reading(s)" +
+                        (if (syncOutcome.graphPath != null) " & 30-day graph PNG." else ".")
                 )
                 Result.success()
             }
 
             SyncOutcome.CaptchaRequired -> {
                 prefs.lastSyncStatus = "Paused: CAPTCHA requires manual check"
-                showNotification(
+                NotificationHelper.showSyncNotification(
+                    applicationContext,
                     "Action Needed: JBVNL Portal",
                     "Tap to open the browser and complete verification.",
                     openBrowser = true
@@ -83,9 +125,10 @@ class DailySyncWorker(
 
             SyncOutcome.Timeout -> {
                 prefs.lastSyncStatus = "Timed out — tap Run Now to inspect"
-                showNotification(
+                NotificationHelper.showSyncNotification(
+                    applicationContext,
                     "JBVNL Daily Sync Timed Out",
-                    "Could not capture graph automatically. Tap to check.",
+                    "Could not capture 30-day graph automatically. Tap to check.",
                     openBrowser = true
                 )
                 Result.retry()
@@ -106,6 +149,8 @@ class DailySyncWorker(
         val mainHandler = Handler(Looper.getMainLooper())
         var webView: WebView? = null
         var finished = false
+        var graphSavedPath: String? = null
+        var bestRecords: List<ConsumptionRecord> = emptyList()
 
         fun finish(outcome: SyncOutcome) {
             if (finished) return
@@ -139,9 +184,7 @@ class DailySyncWorker(
                     userAgentString = userAgentString.replace("; wv", "")
                 }
 
-                val captured = mutableListOf<ConsumptionRecord>()
-                var loginAttempted = false
-                var navAttempted = false
+                var sequenceScheduled = false
 
                 wv.addJavascriptInterface(
                     AutomationBridge(object : AutomationBridge.Listener {
@@ -151,9 +194,25 @@ class DailySyncWorker(
 
                         override fun onDataCaptured(source: String, jsonPayload: String) {
                             val rows = ConsumptionParser.parse(account, source, jsonPayload)
-                            if (rows.isNotEmpty()) {
-                                captured.addAll(rows)
-                                finish(SyncOutcome.Success(captured.distinctBy { it.readingDate }))
+                            if (rows.size >= bestRecords.size && rows.isNotEmpty()) {
+                                bestRecords = rows.distinctBy { it.readingDate }
+                            }
+                            // Only exit early once we have both ~30 days AND graph snapshot
+                            if (bestRecords.size >= 25 && graphSavedPath != null) {
+                                finish(SyncOutcome.Success(bestRecords, graphSavedPath))
+                            }
+                        }
+
+                        override fun onGraphImageCaptured(base64DataUrl: String) {
+                            val file = GraphSnapshotManager.saveBase64Png(
+                                applicationContext,
+                                base64DataUrl
+                            )
+                            if (file != null) {
+                                graphSavedPath = file.absolutePath
+                                if (bestRecords.size >= 25) {
+                                    finish(SyncOutcome.Success(bestRecords, graphSavedPath))
+                                }
                             }
                         }
 
@@ -162,7 +221,7 @@ class DailySyncWorker(
                         }
 
                         override fun onLoginSuccess() {
-                            // Handled by scheduled extraction
+                            // Handled by timed sequence
                         }
                     }),
                     "JbvnlBridge"
@@ -172,32 +231,52 @@ class DailySyncWorker(
                     override fun onPageFinished(view: WebView, url: String?) {
                         view.evaluateJavascript(script, null)
 
-                        if (!loginAttempted) {
+                        if (!sequenceScheduled) {
+                            sequenceScheduled = true
+
+                            // 1. Auto-login with Account/SC Number + Password -> "Lets Go"
                             mainHandler.postDelayed({
                                 val accJson = JSONObject.quote(account)
                                 val pwdJson = JSONObject.quote(password)
                                 view.evaluateJavascript("window.jbvnlRunLogin($accJson, $pwdJson);", null)
-                                loginAttempted = true
                             }, 2500)
-                        }
 
-                        if (!navAttempted) {
+                            // 2. Navigate to #/consPattern
                             mainHandler.postDelayed({
                                 view.evaluateJavascript("window.jbvnlNavigateToConsumption();", null)
-                                navAttempted = true
                             }, 9000)
 
+                            // 3. Select 30 Days • KWH • Graph View (triggers 30-day API call)
                             mainHandler.postDelayed({
+                                view.evaluateJavascript("window.jbvnlSelect30DaysGraph();", null)
+                            }, 13500)
+
+                            // 4. Save PNG snapshot of the 30-day ECharts graph
+                            mainHandler.postDelayed({
+                                view.evaluateJavascript("window.jbvnlCaptureGraphImage();", null)
+                            }, 18000)
+
+                            // 5. Fallback graph capture + switch to Table View for DOM extraction
+                            mainHandler.postDelayed({
+                                if (graphSavedPath == null) {
+                                    view.evaluateJavascript("window.jbvnlCaptureGraphImage();", null)
+                                }
                                 view.evaluateJavascript("window.jbvnlSelect30DaysAndTable();", null)
-                            }, 13000)
+                            }, 22000)
 
+                            // 6. Extract 30-day rows from ECharts/Table if API wasn't caught
                             mainHandler.postDelayed({
                                 view.evaluateJavascript("window.jbvnlExtractGraphData();", null)
-                            }, 16000)
+                            }, 26000)
 
+                            // 7. Complete with whatever best 30-day data + graph we captured
                             mainHandler.postDelayed({
-                                view.evaluateJavascript("window.jbvnlExtractGraphData();", null)
-                            }, 23000)
+                                if (bestRecords.isNotEmpty()) {
+                                    finish(SyncOutcome.Success(bestRecords, graphSavedPath))
+                                } else {
+                                    finish(SyncOutcome.Timeout)
+                                }
+                            }, 34000)
                         }
                     }
 
@@ -227,45 +306,12 @@ class DailySyncWorker(
         }
     }
 
-    private fun showNotification(title: String, body: String, openBrowser: Boolean = false) {
-        val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val channelId = "jbvnl_daily_sync"
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                channelId,
-                "JBVNL Daily Sync",
-                NotificationManager.IMPORTANCE_DEFAULT
-            )
-            manager.createNotificationChannel(channel)
-        }
-
-        val targetIntent = if (openBrowser) {
-            Intent(applicationContext, AutomationBrowserActivity::class.java)
-        } else {
-            Intent(applicationContext, MainActivity::class.java)
-        }
-
-        val pendingIntent = PendingIntent.getActivity(
-            applicationContext,
-            1001,
-            targetIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val notification = NotificationCompat.Builder(applicationContext, channelId)
-            .setSmallIcon(android.R.drawable.ic_popup_sync)
-            .setContentTitle(title)
-            .setContentText(body)
-            .setAutoCancel(true)
-            .setContentIntent(pendingIntent)
-            .build()
-
-        manager.notify(2001, notification)
-    }
-
     private sealed class SyncOutcome {
-        data class Success(val records: List<ConsumptionRecord>) : SyncOutcome()
+        data class Success(
+            val records: List<ConsumptionRecord>,
+            val graphPath: String?
+        ) : SyncOutcome()
+
         data object CaptchaRequired : SyncOutcome()
         data object Timeout : SyncOutcome()
         data class Error(val message: String) : SyncOutcome()

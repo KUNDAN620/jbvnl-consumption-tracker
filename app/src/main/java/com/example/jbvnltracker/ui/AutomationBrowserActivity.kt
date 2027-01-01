@@ -17,7 +17,10 @@ import androidx.lifecycle.lifecycleScope
 import com.example.jbvnltracker.JbvnlApp
 import com.example.jbvnltracker.automation.AutomationBridge
 import com.example.jbvnltracker.automation.ConsumptionParser
+import com.example.jbvnltracker.data.AlertAnalyzer
 import com.example.jbvnltracker.databinding.ActivityAutomationBrowserBinding
+import com.example.jbvnltracker.util.GraphSnapshotManager
+import com.example.jbvnltracker.util.NotificationHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -30,9 +33,8 @@ class AutomationBrowserActivity : AppCompatActivity() {
     private val handler = Handler(Looper.getMainLooper())
 
     private var scriptText: String = ""
-    private var autoLoginAttempted = false
-    private var autoNavAttempted = false
-    private var totalCaptured = 0
+    private var autoSequenceStarted = false
+    private var latestSavedCount = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -78,18 +80,75 @@ class AutomationBrowserActivity : AppCompatActivity() {
                     if (parsed.isEmpty()) return
 
                     lifecycleScope.launch {
+                        val threshold = app.prefs.highUsageThreshold.toDouble()
+                        val existing = withContext(Dispatchers.IO) {
+                            app.database.consumptionDao().getAllOnce()
+                        }
+                        val analysis = AlertAnalyzer.analyze(
+                            existing = existing,
+                            incoming = parsed,
+                            highUsageThreshold = threshold
+                        )
+
                         withContext(Dispatchers.IO) {
                             app.database.consumptionDao().upsertAll(parsed)
                         }
-                        totalCaptured += parsed.size
+
+                        val alertNotes = buildList {
+                            if (app.prefs.alertOnReadingChange && analysis.alteredReadings.isNotEmpty()) {
+                                NotificationHelper.showAlteredReadingsAlert(
+                                    this@AutomationBrowserActivity,
+                                    analysis.alteredReadings
+                                )
+                                add("${analysis.alteredReadings.size} altered")
+                            }
+                            if (analysis.highUsageReadings.isNotEmpty()) {
+                                NotificationHelper.showHighUsageAlert(
+                                    this@AutomationBrowserActivity,
+                                    analysis.highUsageReadings,
+                                    threshold
+                                )
+                                add("${analysis.highUsageReadings.size} high (>${threshold}u)")
+                            }
+                        }
+
+                        latestSavedCount = maxOf(latestSavedCount, parsed.size)
                         app.prefs.lastSyncTimeMillis = System.currentTimeMillis()
-                        app.prefs.lastSyncStatus = "Captured $totalCaptured point(s) ($source)"
-                        binding.tvLogStatus.text = "Saved ${parsed.size} reading(s) from $source!"
+                        app.prefs.lastSyncStatus = "Saved $latestSavedCount day(s) ($source)"
+                        app.prefs.lastAlertSummary = if (alertNotes.isEmpty()) {
+                            "No alerts"
+                        } else {
+                            alertNotes.joinToString(" • ")
+                        }
+
+                        binding.tvLogStatus.text =
+                            "Saved ${parsed.size} reading(s) from $source!" +
+                                if (alertNotes.isNotEmpty()) " (${alertNotes.joinToString(", ")})" else ""
                         Toast.makeText(
                             this@AutomationBrowserActivity,
                             "Saved ${parsed.size} consumption reading(s)",
                             Toast.LENGTH_SHORT
                         ).show()
+                    }
+                }
+
+                override fun onGraphImageCaptured(base64DataUrl: String) {
+                    lifecycleScope.launch {
+                        val file = withContext(Dispatchers.IO) {
+                            GraphSnapshotManager.saveBase64Png(
+                                this@AutomationBrowserActivity,
+                                base64DataUrl
+                            )
+                        }
+                        if (file != null) {
+                            app.prefs.lastGraphPath = file.absolutePath
+                            binding.tvLogStatus.text = "30-day graph picture saved!"
+                            Toast.makeText(
+                                this@AutomationBrowserActivity,
+                                "30-day graph picture saved",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
                     }
                 }
 
@@ -115,19 +174,25 @@ class AutomationBrowserActivity : AppCompatActivity() {
                 binding.tvLogStatus.text = "Loaded: ${url ?: ""}"
                 view.evaluateJavascript(scriptText, null)
 
-                if (!autoLoginAttempted) {
-                    autoLoginAttempted = true
+                if (!autoSequenceStarted) {
+                    autoSequenceStarted = true
+                    // 1. Login
                     handler.postDelayed({ runAutoLogin() }, 2000)
+                    // 2. Navigate to Consumption Pattern
+                    handler.postDelayed({ runOpenConsumption() }, 8500)
+                    // 3. Select 30 Days • KWH • Graph View
                     handler.postDelayed({
-                        if (!autoNavAttempted) {
-                            autoNavAttempted = true
-                            runOpenConsumption()
-                        }
-                    }, 8500)
+                        binding.webView.evaluateJavascript("window.jbvnlSelect30DaysGraph();", null)
+                    }, 12500)
+                    // 4. Save PNG snapshot of the 30-day graph
+                    handler.postDelayed({
+                        binding.webView.evaluateJavascript("window.jbvnlCaptureGraphImage();", null)
+                    }, 16500)
+                    // 5. Also capture table rows for 30 days
                     handler.postDelayed({
                         binding.webView.evaluateJavascript("window.jbvnlSelect30DaysAndTable();", null)
-                    }, 12500)
-                    handler.postDelayed({ runCaptureGraph() }, 15500)
+                    }, 19000)
+                    handler.postDelayed({ runCaptureGraph() }, 21500)
                 }
             }
 
@@ -145,8 +210,16 @@ class AutomationBrowserActivity : AppCompatActivity() {
 
     private fun setupManualControls() {
         binding.btnAutoLogin.setOnClickListener { runAutoLogin() }
-        binding.btnOpenConsumption.setOnClickListener { runOpenConsumption() }
-        binding.btnCaptureNow.setOnClickListener { runCaptureGraph() }
+        binding.btnOpenConsumption.setOnClickListener {
+            runOpenConsumption()
+            handler.postDelayed({
+                binding.webView.evaluateJavascript("window.jbvnlSelect30DaysGraph();", null)
+            }, 2500)
+        }
+        binding.btnCaptureNow.setOnClickListener {
+            binding.webView.evaluateJavascript("window.jbvnlCaptureGraphImage();", null)
+            handler.postDelayed({ runCaptureGraph() }, 800)
+        }
     }
 
     private fun runAutoLogin() {

@@ -12,6 +12,7 @@ class AutomationBridge(
     interface Listener {
         fun onStatus(message: String)
         fun onDataCaptured(source: String, jsonPayload: String)
+        fun onGraphImageCaptured(base64DataUrl: String)
         fun onCaptchaDetected()
         fun onLoginSuccess()
     }
@@ -24,6 +25,11 @@ class AutomationBridge(
     @JavascriptInterface
     fun onDataCaptured(source: String, jsonPayload: String) {
         listener.onDataCaptured(source, jsonPayload)
+    }
+
+    @JavascriptInterface
+    fun onGraphImageCaptured(base64DataUrl: String) {
+        listener.onGraphImageCaptured(base64DataUrl)
     }
 
     @JavascriptInterface

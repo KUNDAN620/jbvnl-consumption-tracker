@@ -3,6 +3,7 @@ package com.example.jbvnltracker.ui
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.Bundle
 import android.view.View
@@ -15,6 +16,8 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.jbvnltracker.JbvnlApp
 import com.example.jbvnltracker.databinding.ActivityMainBinding
 import com.example.jbvnltracker.util.CsvExporter
+import com.example.jbvnltracker.util.GraphSnapshotManager
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -92,6 +95,31 @@ class MainActivity : AppCompatActivity() {
             "—"
         }
         binding.tvSyncStatus.text = "Status: ${prefs.lastSyncStatus}\nLast sync: $lastTime"
+
+        val alertText = prefs.lastAlertSummary.ifBlank { "No alerts" }
+        val changeFlag = if (prefs.alertOnReadingChange) "on" else "off"
+        binding.tvAlertSummary.text =
+            "Alerts: $alertText • Limit: ${String.format(Locale.US, "%.1f", prefs.highUsageThreshold)}u/day • Change alert: $changeFlag"
+
+        // Display latest saved 30-day graph PNG snapshot
+        val graphFile = prefs.lastGraphPath
+            .takeIf { it.isNotBlank() }
+            ?.let { File(it) }
+            ?.takeIf { it.exists() }
+            ?: GraphSnapshotManager.getLatestSnapshot(this)
+
+        if (graphFile != null && graphFile.exists()) {
+            val bitmap = BitmapFactory.decodeFile(graphFile.absolutePath)
+            if (bitmap != null) {
+                binding.cardGraphSnapshot.visibility = View.VISIBLE
+                binding.ivGraphSnapshot.setImageBitmap(bitmap)
+                val graphDate = SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US)
+                    .format(Date(graphFile.lastModified()))
+                binding.tvGraphTitle.text = "Latest 30-Day Graph Snapshot ($graphDate)"
+            }
+        } else {
+            binding.cardGraphSnapshot.visibility = View.GONE
+        }
     }
 
     private fun observeRecords() {

@@ -328,6 +328,48 @@
     return false;
   };
 
+  window.jbvnlSelect30DaysGraph = function () {
+    // Select KWH unit, 30 Days period, and Bar Chart view so the full 30-day graph renders
+    clickRadioByText((t) => t === "kwh");
+    const periodOk = clickRadioByText((t) => t.includes("30 days") || t === "30");
+    clickRadioByText((t) => t.includes("bar_chart"));
+    if (periodOk) {
+      log("Selected 30 Days • KWH • Graph View...");
+    }
+    return periodOk;
+  };
+
+  window.jbvnlCaptureGraphImage = function () {
+    try {
+      const canvas = document.querySelector(
+        "div[echarts][_echarts_instance_] canvas, div[_echarts_instance_] canvas, .chart-style canvas"
+      );
+      if (!canvas || canvas.width === 0 || canvas.height === 0) {
+        log("Graph canvas not ready yet.");
+        return false;
+      }
+
+      // Draw onto an offscreen white-background canvas so PNG isn't transparent
+      const out = document.createElement("canvas");
+      out.width = canvas.width;
+      out.height = canvas.height;
+      const ctx = out.getContext("2d");
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(0, 0, out.width, out.height);
+      ctx.drawImage(canvas, 0, 0);
+
+      const dataUrl = out.toDataURL("image/png");
+      if (dataUrl && dataUrl.length > 200 && bridge && typeof bridge.onGraphImageCaptured === "function") {
+        bridge.onGraphImageCaptured(dataUrl);
+        log("Captured 30-day graph snapshot PNG!");
+        return true;
+      }
+    } catch (e) {
+      log("Graph capture error: " + (e && e.message ? e.message : e));
+    }
+    return false;
+  };
+
   window.jbvnlSelect30DaysAndTable = function () {
     // Select KWH unit and 30 Days period so we capture full daily history
     clickRadioByText((t) => t === "kwh");

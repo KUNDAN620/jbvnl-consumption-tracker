@@ -55,6 +55,22 @@ class SecurePrefs(context: Context) {
         get() = prefs.getString(KEY_LAST_SYNC_STATUS, "Never synced") ?: "Never synced"
         set(value) = prefs.edit().putString(KEY_LAST_SYNC_STATUS, value).apply()
 
+    var highUsageThreshold: Float
+        get() = prefs.getFloat(KEY_HIGH_USAGE_THRESHOLD, DEFAULT_HIGH_USAGE_THRESHOLD)
+        set(value) = prefs.edit().putFloat(KEY_HIGH_USAGE_THRESHOLD, value.coerceAtLeast(0.1f)).apply()
+
+    var alertOnReadingChange: Boolean
+        get() = prefs.getBoolean(KEY_ALERT_ON_CHANGE, true)
+        set(value) = prefs.edit().putBoolean(KEY_ALERT_ON_CHANGE, value).apply()
+
+    var lastGraphPath: String
+        get() = prefs.getString(KEY_LAST_GRAPH_PATH, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_LAST_GRAPH_PATH, value).apply()
+
+    var lastAlertSummary: String
+        get() = prefs.getString(KEY_LAST_ALERT_SUMMARY, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_LAST_ALERT_SUMMARY, value).apply()
+
     fun hasCredentials(): Boolean = accountNumber.isNotBlank() && password.isNotBlank()
 
     companion object {
@@ -66,7 +82,12 @@ class SecurePrefs(context: Context) {
         private const val KEY_SYNC_HOUR = "sync_hour"
         private const val KEY_LAST_SYNC_TIME = "last_sync_time"
         private const val KEY_LAST_SYNC_STATUS = "last_sync_status"
+        private const val KEY_HIGH_USAGE_THRESHOLD = "high_usage_threshold"
+        private const val KEY_ALERT_ON_CHANGE = "alert_on_reading_change"
+        private const val KEY_LAST_GRAPH_PATH = "last_graph_path"
+        private const val KEY_LAST_ALERT_SUMMARY = "last_alert_summary"
 
         const val DEFAULT_LOGIN_URL = "https://cportal.jbvnl.co.in/cportal/#/user/login"
+        const val DEFAULT_HIGH_USAGE_THRESHOLD = 5.0f
     }
 }

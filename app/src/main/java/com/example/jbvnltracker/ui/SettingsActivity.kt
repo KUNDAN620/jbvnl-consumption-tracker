@@ -26,6 +26,8 @@ class SettingsActivity : AppCompatActivity() {
         binding.etPortalUrl.setText(prefs.portalLoginUrl)
         binding.switchDailySync.isChecked = prefs.dailySyncEnabled
         binding.etSyncHour.setText(prefs.syncHourOfDay.toString())
+        binding.switchAlertOnChange.isChecked = prefs.alertOnReadingChange
+        binding.etHighUsageLimit.setText(prefs.highUsageThreshold.toString())
 
         binding.btnSaveSettings.setOnClickListener {
             val account = binding.etAccountNumber.text?.toString()?.trim().orEmpty()
@@ -34,6 +36,9 @@ class SettingsActivity : AppCompatActivity() {
                 .takeIf { !it.isNullOrBlank() } ?: SecurePrefs.DEFAULT_LOGIN_URL
             val hour = binding.etSyncHour.text?.toString()?.toIntOrNull()?.coerceIn(0, 23) ?: 9
             val enabled = binding.switchDailySync.isChecked
+            val alertOnChange = binding.switchAlertOnChange.isChecked
+            val limit = binding.etHighUsageLimit.text?.toString()?.toFloatOrNull()?.coerceAtLeast(0.1f)
+                ?: SecurePrefs.DEFAULT_HIGH_USAGE_THRESHOLD
 
             if (account.isBlank() || password.isBlank()) {
                 Toast.makeText(this, "Account number and password are required", Toast.LENGTH_SHORT).show()
@@ -45,6 +50,8 @@ class SettingsActivity : AppCompatActivity() {
             prefs.portalLoginUrl = url
             prefs.dailySyncEnabled = enabled
             prefs.syncHourOfDay = hour
+            prefs.alertOnReadingChange = alertOnChange
+            prefs.highUsageThreshold = limit
 
             if (enabled) {
                 DailySyncScheduler.schedule(this, hour)
